@@ -9,8 +9,9 @@
 
 // 端闱乐部歌词数据源（QML 单例 org.deepin.widgettoolbar/Lyrics）：
 // 通过会话 D-Bus 订阅 org.mpris.MediaPlayer2.ter_music 的
-// org.yxzl.ter_music.Lyrics 接口（GetLyrics / LyricsChanged），
-// 解析 A/B 双缓冲歌词快照，向小组件暴露当前句与下一句。
+// cn.org.huansoft.ter_music.Lyrics 接口（Ter-Music 歌词 API v7 的接口名，
+// GetLyrics / LyricsChanged），解析 A/B 双缓冲歌词快照，向小组件暴露当前句、
+// 下一句以及 char_sung/char_total 逐字卡拉OK进度。
 //
 // 这是宿主提供的系统 D-Bus 能力代理：小组件自身不允许直接访问 D-Bus，
 // 统一经由本代理完成连接、订阅、解析与降级。
@@ -36,6 +37,15 @@ class LyricsSource : public QObject
     Q_PROPERTY(bool activeLineA READ activeLineA NOTIFY lyricsChanged)
     // 当前曲目的 mpris:trackid
     Q_PROPERTY(QString trackId READ trackId NOTIFY lyricsChanged)
+    // 当前活动句是否可做逐字卡拉OK高亮：
+    // hasLyrics && active_line 非空 && char_total > 0 && activeText 非空
+    Q_PROPERTY(bool karaokeActive READ karaokeActive NOTIFY karaokeChanged)
+    // 已唱 / 总字符数（按 Unicode 码点计数，钳制到 0..charTotal）
+    Q_PROPERTY(int charSung READ charSung NOTIFY karaokeChanged)
+    Q_PROPERTY(int charTotal READ charTotal NOTIFY karaokeChanged)
+    // activeText 按码点切分的已唱前缀 / 未唱后缀，二者拼接恒等于 activeText
+    Q_PROPERTY(QString sungText READ sungText NOTIFY karaokeChanged)
+    Q_PROPERTY(QString unsungText READ unsungText NOTIFY karaokeChanged)
 
 public:
     explicit LyricsSource(QObject *parent = nullptr);
@@ -50,6 +60,11 @@ public:
     QString lineBText() const;
     bool activeLineA() const;
     QString trackId() const;
+    bool karaokeActive() const;
+    int charSung() const;
+    int charTotal() const;
+    QString sungText() const;
+    QString unsungText() const;
 
     // 主动拉取一次歌词快照（订阅信号之外的兜底刷新）
     Q_INVOKABLE void refresh();
@@ -57,6 +72,8 @@ public:
 Q_SIGNALS:
     void connectedChanged();
     void lyricsChanged();
+    // 逐字进度或活动句变化时发出；逐字 tick 不触发 lyricsChanged
+    void karaokeChanged();
 
 private Q_SLOTS:
     void onServiceRegistered(const QString &service);
@@ -65,7 +82,8 @@ private Q_SLOTS:
 
 private:
     void applySnapshot(const QString &payload);
-    void resetSnapshot();
+    // 清空快照；返回逐字卡拉OK属性是否发生变化（供调用方决定补发 karaokeChanged）
+    bool resetSnapshot();
 
     bool m_connected = false;
     bool m_hasTrack = false;
@@ -77,6 +95,11 @@ private:
     QString m_lineBText;
     bool m_activeLineA = true;
     QString m_trackId;
+    bool m_karaokeActive = false;
+    int m_charSung = 0;
+    int m_charTotal = 0;
+    QString m_sungText;
+    QString m_unsungText;
     // 上次快照原文：接口文档保证内容变化才发信号，这里按原文去重，
     // 等价于用 revision 丢弃重复/过期更新
     QString m_lastPayload;

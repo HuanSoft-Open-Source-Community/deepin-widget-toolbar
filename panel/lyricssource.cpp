@@ -18,9 +18,31 @@
 namespace {
 constexpr auto kService = "org.mpris.MediaPlayer2.ter_music";
 constexpr auto kObjectPath = "/org/mpris/MediaPlayer2";
-constexpr auto kInterface = "org.yxzl.ter_music.Lyrics";
+// Ter-Music 歌词 API v7 的接口名（v7 完成命名空间迁移）；
+// 按用户要求只认新名，不回退 v7 之前的旧接口（不做兼容/兜底）
+constexpr auto kInterface = "cn.org.huansoft.ter_music.Lyrics";
 constexpr auto kGetLyrics = "GetLyrics";
 constexpr auto kLyricsChanged = "LyricsChanged";
+
+// char_sung/char_total 按 Unicode 码点计数，而 QString 以 UTF-16 存储：
+// 逐字切分必须按码点前进，避免把代理对（如 emoji）切成半个字符。
+QString leftByCodePoints(const QString &text, int count)
+{
+    if (count <= 0)
+        return QString();
+
+    int units = 0;
+    int seen = 0;
+    while (units < text.size() && seen < count) {
+        if (text.at(units).isHighSurrogate() && units + 1 < text.size()
+                && text.at(units + 1).isLowSurrogate())
+            units += 2;
+        else
+            ++units;
+        ++seen;
+    }
+    return text.left(units);
+}
 }
 
 LyricsSource::LyricsSource(QObject *parent)
@@ -99,6 +121,31 @@ QString LyricsSource::trackId() const
     return m_trackId;
 }
 
+bool LyricsSource::karaokeActive() const
+{
+    return m_karaokeActive;
+}
+
+int LyricsSource::charSung() const
+{
+    return m_charSung;
+}
+
+int LyricsSource::charTotal() const
+{
+    return m_charTotal;
+}
+
+QString LyricsSource::sungText() const
+{
+    return m_sungText;
+}
+
+QString LyricsSource::unsungText() const
+{
+    return m_unsungText;
+}
+
 void LyricsSource::refresh()
 {
     const QDBusMessage call = QDBusMessage::createMethodCall(
@@ -137,8 +184,10 @@ void LyricsSource::onServiceUnregistered(const QString &service)
         return;
     m_connected = false;
     Q_EMIT connectedChanged();
-    resetSnapshot();
+    const bool karaokeDiff = resetSnapshot();
     Q_EMIT lyricsChanged();
+    if (karaokeDiff)
+        Q_EMIT karaokeChanged();
 }
 
 void LyricsSource::onLyricsChanged(const QString &payload)
@@ -163,33 +212,85 @@ void LyricsSource::applySnapshot(const QString &payload)
     const QString textA = lineA.value("text").toString();
     const QString textB = lineB.value("text").toString();
 
-    m_hasLyrics = obj.value("has_lyrics").toBool();
-    m_hasTimestamps = obj.value("has_timestamps").toBool();
-    m_trackId = obj.value("track_id").toString();
-    m_hasTrack = !m_trackId.isEmpty();
+    const bool hasLyrics = obj.value("has_lyrics").toBool();
+    const bool hasTimestamps = obj.value("has_timestamps").toBool();
+    const QString trackId = obj.value("track_id").toString();
 
     // 槽位固定映射：line A / line B 始终对应快照的 line_a / line_b，
     // 活动槽由 active_line 决定（null 按 A 处理，与 activeText 语义一致）
-    m_lineAText = textA;
-    m_lineBText = textB;
-    m_activeLineA = activeLine != QLatin1String("B");
-
+    QString activeText;
+    QString nextText;
     if (activeLine == QLatin1String("B")) {
-        m_activeText = textB;
-        m_nextText = textA;
+        activeText = textB;
+        nextText = textA;
     } else {
-        // active_line 为 "A" 或 null 时均以 line_a 为当前句：
-        // 无时间戳歌词固定 A 为当前句，null 仅表示当前无活动行
-        m_activeText = textA;
-        m_nextText = textB;
+        activeText = textA;
+        nextText = textB;
     }
 
+    // 逐字信息：char_sung/char_total 是活动句的 Unicode 码点计数，
+    // 缺字段（v4 核）或脏数据按 0 处理，char_sung 钳制到 [0, charTotal]
+    const int charTotal = qMax(0, obj.value("char_total").toInt(0));
+    const int charSung = qBound(0, obj.value("char_sung").toInt(0), charTotal);
+
+    // 按码点切分 activeText；无逐字信息时降级为整句未唱
+    QString sungText;
+    QString unsungText;
+    if (charTotal > 0) {
+        sungText = leftByCodePoints(activeText, charSung);
+        unsungText = activeText.mid(sungText.size());
+    } else {
+        unsungText = activeText;
+    }
+
+    const bool karaokeActive = hasLyrics && !activeLine.isEmpty()
+            && charTotal > 0 && !activeText.isEmpty();
+    const bool activeLineA = activeLine != QLatin1String("B");
+    const bool hasTrack = !trackId.isEmpty();
+
+    // 文本/曲目内容变化走 lyricsChanged；逐字 tick 只走 karaokeChanged
+    const bool textChanged = m_hasTrack != hasTrack
+            || m_hasLyrics != hasLyrics
+            || m_hasTimestamps != hasTimestamps
+            || m_activeText != activeText
+            || m_nextText != nextText
+            || m_lineAText != textA
+            || m_lineBText != textB
+            || m_activeLineA != activeLineA
+            || m_trackId != trackId;
+    const bool karaokePropertyChanged = m_karaokeActive != karaokeActive
+            || m_charSung != charSung
+            || m_charTotal != charTotal
+            || m_sungText != sungText
+            || m_unsungText != unsungText;
+
+    m_hasLyrics = hasLyrics;
+    m_hasTimestamps = hasTimestamps;
+    m_trackId = trackId;
+    m_hasTrack = hasTrack;
+    m_lineAText = textA;
+    m_lineBText = textB;
+    m_activeLineA = activeLineA;
+    m_activeText = activeText;
+    m_nextText = nextText;
+    m_karaokeActive = karaokeActive;
+    m_charSung = charSung;
+    m_charTotal = charTotal;
+    m_sungText = sungText;
+    m_unsungText = unsungText;
+
     m_lastPayload = payload;
-    Q_EMIT lyricsChanged();
+    if (textChanged)
+        Q_EMIT lyricsChanged();
+    if (karaokePropertyChanged)
+        Q_EMIT karaokeChanged();
 }
 
-void LyricsSource::resetSnapshot()
+bool LyricsSource::resetSnapshot()
 {
+    const bool karaokeDiff = m_karaokeActive || m_charSung != 0 || m_charTotal != 0
+            || !m_sungText.isEmpty() || !m_unsungText.isEmpty();
+
     m_hasTrack = false;
     m_hasLyrics = false;
     m_hasTimestamps = false;
@@ -199,5 +300,11 @@ void LyricsSource::resetSnapshot()
     m_lineBText.clear();
     m_activeLineA = true;
     m_trackId.clear();
+    m_karaokeActive = false;
+    m_charSung = 0;
+    m_charTotal = 0;
+    m_sungText.clear();
+    m_unsungText.clear();
     m_lastPayload.clear();
+    return karaokeDiff;
 }
