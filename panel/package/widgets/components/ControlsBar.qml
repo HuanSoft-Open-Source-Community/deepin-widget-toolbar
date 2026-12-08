@@ -38,6 +38,7 @@ Item {
         spacing: root.controlSpacing
 
         Item {
+            id: prevButton
             width: root.controlSize
             height: root.controlSize
             enabled: root.canGoPrevious
@@ -46,8 +47,10 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 radius: width / 2
-                color: root.pressedControl === 0 ? root.pressFill
-                    : (root.hoveredControl === 0 ? root.hoverFill : "transparent")
+                // 能力不可用时按钮本身禁用，不再画 hover/press 圆底
+                color: !prevButton.enabled ? "transparent"
+                    : (root.pressedControl === 0 ? root.pressFill
+                        : (root.hoveredControl === 0 ? root.hoverFill : "transparent"))
                 Behavior on color { ColorAnimation { duration: 120 } }
             }
 
@@ -60,6 +63,7 @@ Item {
         }
 
         Item {
+            id: playButton
             width: root.controlSize
             height: root.controlSize
             enabled: root.canControl && (root.canPlay || root.canPause)
@@ -68,8 +72,9 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 radius: width / 2
-                color: root.pressedControl === 1 ? root.pressFill
-                    : (root.hoveredControl === 1 ? root.hoverFill : "transparent")
+                color: !playButton.enabled ? "transparent"
+                    : (root.pressedControl === 1 ? root.pressFill
+                        : (root.hoveredControl === 1 ? root.hoverFill : "transparent"))
                 Behavior on color { ColorAnimation { duration: 120 } }
             }
 
@@ -82,6 +87,7 @@ Item {
         }
 
         Item {
+            id: nextButton
             width: root.controlSize
             height: root.controlSize
             enabled: root.canGoNext
@@ -90,8 +96,9 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 radius: width / 2
-                color: root.pressedControl === 2 ? root.pressFill
-                    : (root.hoveredControl === 2 ? root.hoverFill : "transparent")
+                color: !nextButton.enabled ? "transparent"
+                    : (root.pressedControl === 2 ? root.pressFill
+                        : (root.hoveredControl === 2 ? root.hoverFill : "transparent"))
                 Behavior on color { ColorAnimation { duration: 120 } }
             }
 

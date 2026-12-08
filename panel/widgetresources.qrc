@@ -19,6 +19,7 @@
         <file alias="components/dialslogic.js">package/widgets/components/dialslogic.js</file>
         <file alias="components/ControlsBar.qml">package/widgets/components/ControlsBar.qml</file>
         <file alias="components/CoverArt.qml">package/widgets/components/CoverArt.qml</file>
+        <file alias="components/PlaybackProgress.qml">package/widgets/components/PlaybackProgress.qml</file>
         <file alias="components/ElideTip.qml">package/widgets/components/ElideTip.qml</file>
         <file alias="components/locklogic.js">package/widgets/components/locklogic.js</file>
         <file alias="components/qmldir">package/widgets/components/qmldir</file>
