@@ -13,8 +13,11 @@ import QtQuick.Window
 // 子项布局），对文字外观零影响。
 //
 // 行为：仅当 enabled 且 target 可见、target.truncated 为真（文字确实被
-// “…”截断）、target.text 非空、鼠标悬停其上时，延迟约 400ms 在指针右下
-// 附近浮出 ToolTip 显示全文；移开立即消失。未截断时绝不提示。
+// “…”截断）、全文非空、鼠标悬停其上时，延迟约 400ms 在指针右下附近浮出
+// ToolTip 显示全文；移开立即消失。未截断时绝不提示。
+//
+// 全文缺省取 target.text；目标为富文本（如 KaraokeText 的 StyledText）时用
+// tipText 显式传入原始纯文本，避免气泡把 HTML 标记暴露给用户。
 //
 // 事件语义：悬停用 HoverHandler 被动跟踪——它不建立任何鼠标抓取、也不消费
 // 按键事件，被观察区域上的点击/长按/右键仍原样到达下层 MouseArea。
@@ -32,16 +35,31 @@ Item {
     // 如需观察非父项的 Text，可显式绑定，但调用方需自行保证悬停可达。
     property var target: parent
 
+    // 可选纯文本全文：目标 text 为富文本（如 KaraokeText 的 StyledText 双段）
+    // 时，直接展示 target.text 会把 HTML 标记暴露给用户；调用方传入原始纯文本
+    // 即可。为空时沿用 target.text（普通 Text 的既有用法不受影响）。
+    property string tipText: ""
+
     // 总开关：同时透传给 HoverHandler。外部可绑定条件临时关闭，
     // 例如面板卡片拖拽中禁用（enabled: !root.panelDragging）。
     enabled: true
+
+    // 气泡实际展示的全文：优先调用方给的纯文本，缺省回退目标 text。
+    readonly property string tipContent: {
+        if (root.tipText.length > 0)
+            return root.tipText
+        if (root.target === null)
+            return ""
+        var text = root.target.text
+        return text === undefined || text === null ? "" : String(text)
+    }
 
     // 是否满足提示前提：开关开、目标存在且可见、确已截断、文本非空。
     readonly property bool canTip: root.enabled
         && root.target !== null
         && root.target.visible === true
         && root.target.truncated === true
-        && String(root.target.text).length > 0
+        && root.tipContent.length > 0
 
     // 气泡显式状态：延迟满足后置真；移开或前提失效立即清掉。
     property bool showBubble: false
@@ -87,8 +105,8 @@ Item {
         timeout: -1
         padding: 8
         visible: root.showBubble && root.canTip && hover.hovered
-        // 气泡内容即目标 Text 的全文（原文透显，不做翻译）。
-        text: root.target !== null ? root.target.text : ""
+        // 气泡内容即目标全文（原文透显，不做翻译）；富文本目标用 tipText 取纯文本。
+        text: root.tipContent
 
         // 指针右下偏移 16px；再钳制在窗口可视区内不越界。
         // 拿不到窗口时退化为仅保证非负的保守钳制。

@@ -6,9 +6,11 @@ SettingsRow 1.0 SettingsRow.qml
 ColorPickerDialog 1.0 ColorPickerDialog.qml
 ControlsBar 1.0 ControlsBar.qml
 CoverArt 1.0 CoverArt.qml
+PlaybackProgress 1.0 PlaybackProgress.qml
 singleton ColorUtils 1.0 ColorUtils.qml
 FlowFill 1.0 FlowFill.qml
 FlowText 1.0 FlowText.qml
+KaraokeText 1.0 KaraokeText.qml
 
 AppPickerDialog 1.0 AppPickerDialog.qml
 AppPickerBody 1.0 AppPickerBody.qml

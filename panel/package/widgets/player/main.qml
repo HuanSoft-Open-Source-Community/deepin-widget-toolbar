@@ -54,18 +54,24 @@ Components.WidgetCard {
     readonly property bool wide: hostCols >= 4
     readonly property bool medium: !root.large && !root.wide
     readonly property bool wideCard: root.wide && !root.large
-    // 宽布局封面约占内容宽度 2/5，收窄右侧文字列，避免留白过多
-    readonly property int coverSize: root.large ? 160
+    // 宽布局封面约占内容宽度 2/5，收窄右侧文字列，避免留白过多；
+    // 大卡封面 140 给两行曲名/进度/时间留出高度，中卡保持 64 并新增曲目信息
+    readonly property int coverSize: root.large ? 140
         : (root.wideCard ? Math.round((root.width - root.margin * 2) * 0.4) : 64)
-    readonly property int titlePixelSize: root.large ? 20 : (root.wideCard ? 17 : 15)
-    readonly property int artistPixelSize: root.large ? 14 : (root.wideCard ? 13 : 11)
-    readonly property int controlSize: root.large ? 40 : 28
-    readonly property int controlSpacing: root.large ? 24 : (root.wideCard ? 16 : 14)
-    readonly property int verticalSpacing: root.large ? 14 : 12
+    readonly property int titlePixelSize: root.large ? 20 : (root.wideCard ? 17 : 13)
+    readonly property int artistPixelSize: root.large ? 14 : (root.wideCard ? 13 : 10)
+    readonly property int controlSize: root.large ? 40 : (root.wideCard ? 28 : 24)
+    readonly property int controlSpacing: root.large ? 24 : (root.wideCard ? 16 : 10)
+    readonly property int mediumSpacing: 3
+    readonly property int wideSpacing: 6
+    readonly property int largeSpacing: 6
     readonly property color hoverFill: DTK.themeType === ApplicationHelper.DarkType
         ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0, 0, 0, 0.08)
     readonly property color pressFill: DTK.themeType === ApplicationHelper.DarkType
         ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(0, 0, 0, 0.14)
+    // 进度条悬停/按下状态（宿主转发坐标；-1 表示不在进度条上）
+    property real progressHoverRatio: -1
+    property real progressPressedRatio: -1
 
     function icon(name) {
         var variant = DTK.themeType === ApplicationHelper.DarkType ? "dark" : "light"
@@ -104,19 +110,82 @@ Components.WidgetCard {
         return index
     }
 
+    // 宽布局标题/艺术家/进度按各自元素 x 采样；中/大布局元素居中，直接
+    // 用卡片中心解析色 root.textColor
+    function textColorAt(cardX) {
+        return Components.ColorUtils.themedSiteColor(
+            root.widgetConfig, "dials", "textColor",
+            root.widgetConfig && root.widgetConfig.textColor,
+            "#1a1a1a", "#e8e8e8", cardX, root.width)
+    }
+
+    // 当前尺寸下可见的进度组件
+    function activeProgress() {
+        if (!root.hasMedia)
+            return null
+        if (root.medium)
+            return mediumProgress
+        if (root.wideCard)
+            return wideProgress
+        if (root.large)
+            return largeProgress
+        return null
+    }
+
+    // 宿主坐标 → 进度比例；落在轨道有效命中区外返回 -1
+    function progressRatioAt(x, y) {
+        var progress = root.activeProgress()
+        if (!progress || !progress.visible || progress.lengthMs <= 0)
+            return -1
+        var track = progress.trackItem
+        if (!track || track.width <= 0)
+            return -1
+        var local = track.mapFromItem(root, x, y)
+        if (local.x < 0 || local.x > track.width)
+            return -1
+        if (local.y < -6 || local.y > track.height + 6)
+            return -1
+        return Math.max(0, Math.min(1, local.x / track.width))
+    }
+
+    // 尺寸切换后旧坐标失效，避免悬停圆点停在上一个布局的位置
+    onMediumChanged: root.progressHoverRatio = -1
+    onWideCardChanged: root.progressHoverRatio = -1
+    onLargeChanged: root.progressHoverRatio = -1
+
     // 宿主回调：拖放层把按下/悬停/松开/点击转发给交互型小组件
     function handleHostPressed(x, y) {
-        root.pressedControl = root.controlIndexAt(x, y)
+        var index = root.controlIndexAt(x, y)
+        root.pressedControl = index
+        // 按钮优先：进度命中区与按钮上缘有少量重叠时，按在按钮上不启动 seek
+        root.progressPressedRatio = index >= 0 ? -1 : root.progressRatioAt(x, y)
     }
     function handleHostHover(x, y) {
-        root.hoveredControl = root.controlIndexAt(x, y)
+        var index = root.controlIndexAt(x, y)
+        root.hoveredControl = index
+        // 控制按钮优先；指针在按钮上时不同时预览进度
+        root.progressHoverRatio = index >= 0 ? -1 : root.progressRatioAt(x, y)
         if (root.pressedControl >= 0 && root.hoveredControl < 0)
             root.pressedControl = -1
     }
     function handleHostReleased(x, y) {
         root.pressedControl = -1
+        // 宿主取消（坐标为负）时清掉按下进度，避免残留到下一次点击
+        if (x < 0 || y < 0)
+            root.progressPressedRatio = -1
     }
     function handleHostClick(x, y) {
+        // 按下与松开都落在进度条上才 seek；按下控制、松开进度不会误 seek，
+        // 按下进度、松开控制也不会误触控制键
+        if (root.progressPressedRatio >= 0) {
+            var ratio = root.progressRatioAt(x, y)
+            if (ratio >= 0 && player.canControl && player.canSeek
+                    && player.lengthMs > 0)
+                player.seek(Math.round(ratio * player.lengthMs))
+            root.progressPressedRatio = -1
+            return
+        }
+
         var index = root.controlIndexAt(x, y)
         if (index < 0)
             return
@@ -138,20 +207,32 @@ Components.WidgetCard {
 
     // 封面与控制条已拆分为 Components.CoverArt / Components.ControlsBar
 
-    // 无媒体占位：没有播放曲目时始终显示
+    // 无媒体占位：没有播放曲目时始终显示（圆角底块 + N/A 图标）
     Column {
         anchors.centerIn: parent
         spacing: 10
         visible: !root.hasMedia
 
-        Image {
+        Item {
             anchors.horizontalCenter: parent.horizontalCenter
-            width: root.large ? 64 : 48
-            height: root.large ? 64 : 48
-            source: root.icon("na")
-            sourceSize.width: root.large ? 64 : 48
-            sourceSize.height: root.large ? 64 : 48
-            opacity: 0.7
+            width: root.large ? 84 : 64
+            height: width
+
+            Rectangle {
+                anchors.fill: parent
+                radius: Math.min(18, width * 0.2)
+                color: root.hoverFill
+            }
+
+            Image {
+                anchors.centerIn: parent
+                width: parent.width * 0.66
+                height: width
+                source: root.icon("na")
+                sourceSize.width: width
+                sourceSize.height: width
+                opacity: 0.75
+            }
         }
 
         Text {
@@ -163,10 +244,10 @@ Components.WidgetCard {
         }
     }
 
-    // 2×2 中：封面 + 完整控制三件套，上下居中，不显示文字
+    // 2×2 中：封面 + 紧凑曲名/艺术家 + 进度 + 完整控制三件套
     Column {
         anchors.centerIn: parent
-        spacing: root.verticalSpacing
+        spacing: root.mediumSpacing
         visible: root.hasMedia && root.medium
 
         Components.CoverArt {
@@ -178,6 +259,44 @@ Components.WidgetCard {
             showCover: root.showCover
             iconSource: root.icon("na")
             coverSize: root.coverSize
+            placeholderColor: root.hoverFill
+        }
+
+        Text {
+            width: root.width - root.margin * 2
+            text: player.title.length > 0 ? player.title : qsTr("Unknown title")
+            font.pixelSize: root.titlePixelSize
+            font.weight: Font.DemiBold
+            color: root.textColor
+            horizontalAlignment: Text.AlignHCenter
+            elide: Text.ElideRight
+            maximumLineCount: 1
+            Components.ElideTip { anchors.fill: parent }
+        }
+
+        Text {
+            width: root.width - root.margin * 2
+            text: player.artist.length > 0 ? player.artist : qsTr("Unknown artist")
+            font.pixelSize: root.artistPixelSize
+            color: root.textColor
+            opacity: 0.65
+            horizontalAlignment: Text.AlignHCenter
+            elide: Text.ElideRight
+            maximumLineCount: 1
+            Components.ElideTip { anchors.fill: parent }
+        }
+
+        Components.PlaybackProgress {
+            id: mediumProgress
+            width: root.width - root.margin * 2
+            positionMs: player.positionMs
+            lengthMs: player.lengthMs
+            canSeek: player.canControl && player.canSeek
+            hoverRatio: root.progressHoverRatio
+            barColor: root.textColor
+            barHeight: 3
+            fontSize: 10
+            showTime: false
         }
 
         Components.ControlsBar {
@@ -218,12 +337,13 @@ Components.WidgetCard {
             showCover: root.showCover
             iconSource: root.icon("na")
             coverSize: root.coverSize
+            placeholderColor: root.hoverFill
         }
 
         ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 6
+            spacing: root.wideSpacing
 
             Text {
                 Layout.fillWidth: true
@@ -233,11 +353,8 @@ Components.WidgetCard {
                 font.weight: Font.DemiBold
                 // 非居中单块文字：按自身 x（封面列右缘起的文字列中心）采样，
                 // 与全卡横向彩虹口径连续（封面隐藏时 parent.x 自动前移）
-                color: Components.ColorUtils.themedSiteColor(
-                    root.widgetConfig, "dials", "textColor",
-                    root.widgetConfig && root.widgetConfig.textColor,
-                    "#1a1a1a", "#e8e8e8",
-                    root.margin + parent.x + x + width / 2, root.width)
+                color: root.textColorAt(
+                    root.margin + parent.x + x + width / 2)
                 elide: Text.ElideRight
                 maximumLineCount: 1
                 wrapMode: Text.Wrap
@@ -250,11 +367,8 @@ Components.WidgetCard {
                 Layout.fillWidth: true
                 text: player.artist.length > 0 ? player.artist : qsTr("Unknown artist")
                 font.pixelSize: root.artistPixelSize
-                color: Components.ColorUtils.themedSiteColor(
-                    root.widgetConfig, "dials", "textColor",
-                    root.widgetConfig && root.widgetConfig.textColor,
-                    "#1a1a1a", "#e8e8e8",
-                    root.margin + parent.x + x + width / 2, root.width)
+                color: root.textColorAt(
+                    root.margin + parent.x + x + width / 2)
                 opacity: 0.65
                 elide: Text.ElideRight
                 maximumLineCount: 1
@@ -262,11 +376,25 @@ Components.WidgetCard {
                 Components.ElideTip { anchors.fill: parent }
             }
 
-            // 弹性空隙：把控件推到卡片底部（信息靠上、控件靠下的经典布局）
+            // 弹性空隙：把进度/控件推到卡片底部（信息靠上、控件靠下）
             Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.minimumHeight: 0
+            }
+
+            Components.PlaybackProgress {
+                id: wideProgress
+                Layout.fillWidth: true
+                positionMs: player.positionMs
+                lengthMs: player.lengthMs
+                canSeek: player.canControl && player.canSeek
+                hoverRatio: root.progressHoverRatio
+                barColor: root.textColorAt(
+                    root.margin + parent.x + x + width / 2)
+                barHeight: 3
+                fontSize: 10
+                showTime: true
             }
 
             Components.ControlsBar {
@@ -294,10 +422,10 @@ Components.WidgetCard {
         }
     }
 
-    // 4×4 大：居中上下布局，封面/文字/控件全部水平居中
+    // 4×4 大：居中上下布局，封面/文字/进度/控件全部水平居中
     Column {
         anchors.centerIn: parent
-        spacing: root.verticalSpacing
+        spacing: root.largeSpacing
         visible: root.hasMedia && root.large
 
         Components.CoverArt {
@@ -309,6 +437,7 @@ Components.WidgetCard {
             showCover: root.showCover
             iconSource: root.icon("na")
             coverSize: root.coverSize
+            placeholderColor: root.hoverFill
         }
 
         // 居中单块主文字：textColor site 为整卡唯一流光 owner 时启用 FlowText
@@ -360,6 +489,19 @@ Components.WidgetCard {
             flowSpan: Components.ColorUtils.spaceOffset(width, root.width)
             // 艺术家截断时悬停显示全文
             Components.ElideTip { anchors.fill: parent }
+        }
+
+        Components.PlaybackProgress {
+            id: largeProgress
+            width: root.width - root.margin * 2
+            positionMs: player.positionMs
+            lengthMs: player.lengthMs
+            canSeek: player.canControl && player.canSeek
+            hoverRatio: root.progressHoverRatio
+            barColor: root.textColor
+            barHeight: 4
+            fontSize: 11
+            showTime: true
         }
 
         Components.ControlsBar {

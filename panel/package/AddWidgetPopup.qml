@@ -200,7 +200,7 @@ PanelPopup {
                                     if (Panel.widgetManager.widgetRequiresNetwork(widgetId)
                                             && !Panel.networkConsentGranted) {
                                         control.pendingNetworkWidgetId = widgetId
-                                        networkConsentDialog.show()
+                                        networkConsentDialog.open()
                                     } else {
                                         Panel.widgetManager.addWidget(widgetId)
                                     }
@@ -338,29 +338,43 @@ PanelPopup {
 
         // 网络服务提示确认框：首次添加声明 requiresNetwork 的组件时弹出。
         // 同意 → 写 DConfig（全局一次，重启保留）并立即执行本次添加；
-        // 不同意/Esc/关闭窗口 = 不添加、不写配置，可随时再次发起并同意。
-        // 使用 DTK DialogWindow 独立窗口：面板（320px）太窄，嵌入式确认框
-        // 的按钮行（DialogButtonBox 按文本自然宽度排布、不收缩）会横向溢出；
-        // 独立窗口 420px 宽、高度自适应内容，从根上消除宽度约束。
-        // 注：DialogWindow 是 Window（非可视 Item），按 PanelPopup 的 default
-        // property 约束（只接受可视 Item）必须声明在 contentCard 内部。
-        DialogWindow {
+        // 不同意/Esc/点击外部 = 不添加、不写配置，可随时再次发起并同意。
+        // 使用面板内嵌 Popup 而非独立顶层窗口：Popup 属于添加面板的视觉
+        // 层级，盖在添加面板之上；同时避免独立窗口抢焦点导致面板自关闭。
+        Popup {
             id: networkConsentDialog
-            title: qsTr("Network Services Notice")
-            width: 420
-            modality: Qt.WindowModal
+            parent: contentCard
+            anchors.centerIn: parent
+            width: parent.width - 24
+            modal: true
+            dim: true
+            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+            padding: 16
+            // Popup 默认不抢焦点，显式获取焦点后 Esc 才能命中 closePolicy
+            focus: true
 
-            // 任意关闭路径（Decline/Esc/标题栏叉号）后清理待添加组件，不残留
-            // 误添加。DialogWindow 内部把 close 拦截为 hide()，故状态清理挂在
-            // onVisibleChanged 而非 onClosed。
-            onVisibleChanged: if (!visible)
-                control.pendingNetworkWidgetId = ""
+            // Esc/点外部/Decline 等任意关闭路径后清理待添加组件，不残留误添加
+            onClosed: control.pendingNetworkWidgetId = ""
 
-            ColumnLayout {
+            background: Rectangle {
+                radius: DTK.platformTheme.windowRadius
+                color: palette.window
+                border.width: 1
+                border.color: Qt.rgba(0, 0, 0, 0.15)
+            }
+
+            contentItem: ColumnLayout {
                 width: parent.width
                 spacing: 12
-                focus: true
-                Keys.onEscapePressed: networkConsentDialog.close()
+
+                // 复用既有标题文案，不新增 qsTr；旧的内嵌实现同样以正文呈现
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("Network Services Notice")
+                    font: DTK.fontManager.t5
+                    color: palette.windowText
+                    wrapMode: Text.Wrap
+                }
 
                 Text {
                     Layout.fillWidth: true
@@ -395,6 +409,9 @@ PanelPopup {
                     Layout.bottomMargin: 10
 
                     Button {
+                        // DTK 按钮默认 140 宽，两个会撑出 content 264 的可视区
+                        Layout.maximumWidth: 120
+                        Layout.preferredWidth: 120
                         text: qsTr("Decline")
                         onClicked: networkConsentDialog.close()
                     }
@@ -402,6 +419,8 @@ PanelPopup {
                     Item { Layout.fillWidth: true }
 
                     RecommandButton {
+                        Layout.maximumWidth: 120
+                        Layout.preferredWidth: 120
                         text: qsTr("Agree & Add")
                         onClicked: {
                             // 全局同意一次（DConfig 落盘，重启保留），随后立即添加本次组件

@@ -148,16 +148,21 @@ Components.WidgetCard {
         spacing: 8
         visible: Lyrics.connected && Lyrics.hasTrack && Lyrics.hasLyrics
 
-        // 大号歌词槽换用 FlowText：对应文字 site 为整卡唯一流光 owner 时，
-        // 在字形内部呈现「横向渐变 + 跑马」；非 owner / 静态色时与普通 Text
-        // 完全同路径渲染（layer 关闭，零额外开销）
-        Components.FlowText {
+        // 大号歌词槽换用 KaraokeText（FlowText 超集）：活动槽且宿主带逐字进度
+        // 时把当前句拆成「已唱 / 未唱」两段高亮，其余情况与 FlowText 完全同路径
+        // 渲染；对应文字 site 为整卡唯一流光 owner 时，两段共享同一色相渐变的
+        // 流光（仅 alpha 不同，故色相连续、不会串色）
+        Components.KaraokeText {
             id: slotA
             Layout.fillWidth: true
             Layout.fillHeight: true
             horizontalAlignment: Text.AlignLeft
             verticalAlignment: Text.AlignVCenter
-            text: Lyrics.lineAText.length > 0 ? Lyrics.lineAText : "· · ·"
+            plainText: Lyrics.lineAText.length > 0 ? Lyrics.lineAText : "· · ·"
+            // 仅活动槽启用逐字高亮；非活动槽 / 无逐字数据时回退整句单色
+            karaokeActive: Lyrics.activeLineA && Lyrics.karaokeActive
+            sungText: Lyrics.sungText
+            unsungText: Lyrics.unsungText
             font.family: root.lyricFontFamily
             font.pixelSize: Lyrics.activeLineA
                 ? root.activePixelSize : root.inactivePixelSize
@@ -184,24 +189,33 @@ Components.WidgetCard {
             // span=元素宽占卡宽比例；左/右对齐文本自然取渐变的左/右段
             flowOffset: Components.ColorUtils.spaceOffset(root.margin + 2, root.width)
             flowSpan: Components.ColorUtils.spaceOffset(width, root.width)
-            // 流光色逐帧变化，补间动画只会拖慢/糊掉色相，故仅在静态色时启用
+            // 流光色逐帧变化，补间动画只会拖慢/糊掉色相，故仅在静态色时启用；
+            // 卡拉OK激活时 color 参与每帧拼 HTML，补间会逐帧触发富文本重排，故一并禁用
             Behavior on color {
                 enabled: !Components.ColorUtils.isFlow(root.lyricColor)
                     && !Components.ColorUtils.isFlow(root.inactiveTextColor)
+                    && !slotA.karaokeActive
                 ColorAnimation { duration: 200 }
             }
             Behavior on opacity { NumberAnimation { duration: 200 } }
-            // 歌词截断时悬停显示全文
-            Components.ElideTip { anchors.fill: parent }
+            // 歌词截断时悬停显示全文（富文本下传纯文本，避免气泡露出 HTML）
+            Components.ElideTip {
+                anchors.fill: parent
+                tipText: slotA.plainText
+            }
         }
 
-        Components.FlowText {
+        Components.KaraokeText {
             id: slotB
             Layout.fillWidth: true
             Layout.fillHeight: true
             horizontalAlignment: Text.AlignRight
             verticalAlignment: Text.AlignVCenter
-            text: Lyrics.lineBText.length > 0 ? Lyrics.lineBText : "· · ·"
+            plainText: Lyrics.lineBText.length > 0 ? Lyrics.lineBText : "· · ·"
+            // slotB 的激活态与 slotA 相反；仅活动槽启用逐字高亮
+            karaokeActive: !Lyrics.activeLineA && Lyrics.karaokeActive
+            sungText: Lyrics.sungText
+            unsungText: Lyrics.unsungText
             font.family: root.lyricFontFamily
             font.pixelSize: Lyrics.activeLineA
                 ? root.inactivePixelSize : root.activePixelSize
@@ -221,15 +235,20 @@ Components.WidgetCard {
             flowDark: Components.ColorUtils.dark
             flowOffset: Components.ColorUtils.spaceOffset(root.margin + 2, root.width)
             flowSpan: Components.ColorUtils.spaceOffset(width, root.width)
-            // 流光色逐帧变化，补间动画只会拖慢/糊掉色相，故仅在静态色时启用
+            // 流光色逐帧变化，补间动画只会拖慢/糊掉色相，故仅在静态色时启用；
+            // 卡拉OK激活时 color 参与每帧拼 HTML，补间会逐帧触发富文本重排，故一并禁用
             Behavior on color {
                 enabled: !Components.ColorUtils.isFlow(root.lyricColor)
                     && !Components.ColorUtils.isFlow(root.inactiveTextColor)
+                    && !slotB.karaokeActive
                 ColorAnimation { duration: 200 }
             }
             Behavior on opacity { NumberAnimation { duration: 200 } }
-            // 歌词截断时悬停显示全文
-            Components.ElideTip { anchors.fill: parent }
+            // 歌词截断时悬停显示全文（富文本下传纯文本，避免气泡露出 HTML）
+            Components.ElideTip {
+                anchors.fill: parent
+                tipText: slotB.plainText
+            }
         }
     }
 

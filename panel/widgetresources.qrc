@@ -6,6 +6,9 @@
         <file alias="components/ColorUtils.qml">package/widgets/components/ColorUtils.qml</file>
         <file alias="components/FlowFill.qml">package/widgets/components/FlowFill.qml</file>
         <file alias="components/FlowText.qml">package/widgets/components/FlowText.qml</file>
+        <file alias="components/shaders/FlowText.vert.qsb">package/widgets/components/shaders/FlowText.vert.qsb</file>
+        <file alias="components/shaders/FlowText.frag.qsb">package/widgets/components/shaders/FlowText.frag.qsb</file>
+        <file alias="components/KaraokeText.qml">package/widgets/components/KaraokeText.qml</file>
         <file alias="components/WidgetHostItem.qml">package/widgets/components/WidgetHostItem.qml</file>
         <file alias="components/DockMarginHelper.qml">package/widgets/components/DockMarginHelper.qml</file>
         <file alias="components/SettingsRow.qml">package/widgets/components/SettingsRow.qml</file>
@@ -16,6 +19,7 @@
         <file alias="components/dialslogic.js">package/widgets/components/dialslogic.js</file>
         <file alias="components/ControlsBar.qml">package/widgets/components/ControlsBar.qml</file>
         <file alias="components/CoverArt.qml">package/widgets/components/CoverArt.qml</file>
+        <file alias="components/PlaybackProgress.qml">package/widgets/components/PlaybackProgress.qml</file>
         <file alias="components/ElideTip.qml">package/widgets/components/ElideTip.qml</file>
         <file alias="components/locklogic.js">package/widgets/components/locklogic.js</file>
         <file alias="components/qmldir">package/widgets/components/qmldir</file>

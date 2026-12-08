@@ -1,7 +1,7 @@
-# 小组件接口规范（v1.11）
+# 小组件接口规范（v1.12）
 
 > 本文档定义 deepin-widget-toolbar 面板（宿主）与小组件之间的开放接口契约。
-> 当前宿主接口版本：1.11；兼容 1.0~1.11 小组件（声明更高次版本的组件仍会加载，但宿主会告警）。
+> 当前宿主接口版本：1.12；兼容 1.0~1.12 小组件（声明更高次版本的组件仍会加载，但宿主会告警）。
 
 ## 1. 架构
 
@@ -33,7 +33,7 @@
 | `description` | string | 否 | 一句话描述 |
 | `icon` | string | 否 | 主题图标名（如 `appointment-new`），面板列表中显示。解析顺序：当前图标主题 → hicolor 兜底（均按 XDG 目录结构查找）→ 小组件自带 `icons/<图标名>.svg`（内置组件在 qrc `:/widgets/<id>/icons/`，第三方组件在其安装目录）→ 宿主通用占位图标 |
 | `version` | string | 是 | 组件自身版本，语义化版本号，如 `1.0.0`；宿主目前仅用于诊断（调试日志里记 `id@version`），不参与加载判定 |
-| `apiVersion` | string | 是 | 所需接口版本，当前为 `1.10`。宿主实现 `1.0`~`1.10`：主版本必须为 `1`（否则拒绝加载并告警），次版本高于宿主时**照常加载**但会打告警（缺的只是宿主尚未提供的能力，组件应自行降级） |
+| `apiVersion` | string | 是 | 所需接口版本，当前为 `1.12`。宿主实现 `1.0`~`1.12`：主版本必须为 `1`（否则拒绝加载并告警），次版本高于宿主时**照常加载**但会打告警（缺的只是宿主尚未提供的能力，组件应自行降级） |
 | `author` | string | 否 | 作者 |
 | `runtime` | string | 否 | 渲染运行时，当前仅支持 `qml`（默认值） |
 | `entry` | string | 是 | 入口文件（相对小组件目录），如 `main.qml` |
@@ -248,9 +248,10 @@ span = 元素宽度占比）。
 
 > **系统 D-Bus 能力代理**：小组件不允许直接访问系统 D-Bus，歌词数据统一由宿主
 > 代理 `org.mpris.MediaPlayer2.ter_music` 会话总线名上的
-> `org.yxzl.ter_music.Lyrics` 接口（`GetLyrics` / `LyricsChanged`），
-> 解析 A/B 双缓冲歌词快照后暴露。播放器未运行时自动降级为未连接状态；
-> 接口契约详见 Ter-Music 的 `docs/API_LYRICS_en_US.md`。
+> `cn.org.huansoft.ter_music.Lyrics` 接口（`GetLyrics` / `LyricsChanged`；
+> Ter-Music 歌词 API v7 起的接口名，v7 完成命名空间迁移，旧接口名已废弃，
+> 宿主不提供兼容兜底），解析 A/B 双缓冲歌词快照后暴露。播放器未运行时自动
+> 降级为未连接状态；接口契约详见 Ter-Music 的 `docs/API_LYRICS_en_US.md`。
 
 | 属性 | 类型 | 说明 |
 |---|---|---|
@@ -264,9 +265,33 @@ span = 元素宽度占比）。
 | `lineBText` | string | A/B 双缓冲中槽 B 的歌词文本（空槽为空串） |
 | `activeLineA` | bool | 当前活动槽是否为 A（`active_line == "A"`；`null` 按 A 处理） |
 | `trackId` | string | 当前曲目的 `mpris:trackid` |
+| `karaokeActive` | bool | 当前活动句是否可做逐字卡拉OK高亮：`hasLyrics` 为 `true`、`active_line` 非空、`char_total > 0` 且 `activeText` 非空（1.12 新增） |
+| `charSung` | int | 活动句已唱字符数，钳制到 `[0, charTotal]`；无逐字信息时为 `0`（1.12 新增） |
+| `charTotal` | int | 活动句总字符数；无逐字信息时为 `0`（1.12 新增） |
+| `sungText` | string | `activeText` 的已唱前缀（按码点切分）；无逐字信息（`charTotal == 0`）时为空串（1.12 新增） |
+| `unsungText` | string | `activeText` 的未唱后缀；与 `sungText` 拼接恒等于 `activeText`（无逐字信息时即整个 `activeText`）（1.12 新增） |
 
-信号：`connectedChanged()`（总线上线/下线）、`lyricsChanged()`（快照内容变化，
-重复/过期快照已按 payload 去重）。方法：`refresh()` 主动拉取一次快照。
+信号：`connectedChanged()`（总线上线/下线）、`lyricsChanged()`（文本/曲目等快照
+内容变化，重复/过期快照已按 payload 去重）、`karaokeChanged()`（逐字卡拉OK属性
+`karaokeActive` / `charSung` / `charTotal` / `sungText` / `unsungText` 变化）。
+方法：`refresh()` 主动拉取一次快照。
+
+逐字语义（1.12 新增）：`charSung` / `charTotal` 按 **Unicode 码点**计数（即 UTF-8
+解码后的字符数：emoji 等代理对算一个字符，不是字节数、也不是 UTF-16 码元数）；
+`sungText` / `unsungText` 由 `activeText` 按码点切分，不会切出半个代理对，二者
+拼接恒等于完整的 `activeText`。活动句无逐字时间时（`char_total == 0`，如纯嵌入
+歌词或 Ter-Music 旧版内核缺该字段）降级为整句高亮：`karaokeActive == false`、
+`charSung == 0`、`sungText == ""`、`unsungText == activeText`。`active_line`
+为空（无活动句）时即使载荷仍带 `char_total > 0`，`karaokeActive` 也为 `false`，
+但 `charSung` / `charTotal` 照常透传载荷值，`sungText` / `unsungText` 也仍按该
+值切分——因此 `karaokeActive == false` 并不保证 `sungText` 为空，QML 侧应以
+`karaokeActive` 决定是否启用逐字效果，不要用 `sungText` 是否为空来反推。
+
+逐字进度由 Ter-Music 的 `LyricsChanged` 推送驱动：播放时随活动句字符推进不断
+推送，频率受其核心 tick 限制（约 20–50 Hz）；宿主不轮询、不额外节流，仅在逐字
+属性实际变化时发 `karaokeChanged`。逐字 tick **只发** `karaokeChanged`，不触发
+`lyricsChanged`；文本/曲目等快照内容变化仍发 `lyricsChanged`（若同时引起逐字
+属性变化，则两信号都发）。
 
 ### MediaPlayers / MediaPlayer（MPRIS 播放器）
 
@@ -441,9 +466,9 @@ span = 元素宽度占比）。
 
 ## 9. 版本兼容策略
 
-- 小组件声明 `apiVersion`；宿主加载时先校验主版本：非 `1` 则拒绝加载并告警（不静默失败）；次版本高于宿主实现（当前 `1.11`）时照常加载，但会打一条明确告警，便于定位"组件功能不全"。宿主版本常量见 `panel/widgettypes.h` 的 `WidgetTypes::kApiMinorVersion`，须与本文档保持一致。
+- 小组件声明 `apiVersion`；宿主加载时先校验主版本：非 `1` 则拒绝加载并告警（不静默失败）；次版本高于宿主实现（当前 `1.12`）时照常加载，但会打一条明确告警，便于定位"组件功能不全"。宿主版本常量见 `panel/widgettypes.h` 的 `WidgetTypes::kApiMinorVersion`，须与本文档保持一致。
 - 宿主新增接口走次版本递增，不破坏既有小组件（1.0 小组件仍可加载）。
-- 当前宿主实现：`apiVersion = "1.11"`（1.1 新增 `Lyrics`；1.2 新增 `sizes`、`settings`、`widgetConfig` 及 GPU/NPU/磁盘 IO 监控；1.3 新增 `SystemInfo.updateMonitor` / `releaseMonitor` 多客户端监控；1.4 新增 `MediaPlayers` / `MediaPlayer` 与 `player` 设置类型；1.5 新增 `AudioVisualizer` 系统音频频谱代理；1.6 新增 `WidgetHost.activateWindow` 键盘焦点请求；1.7 新增 `DesktopApps` 桌面程序代理与 `launcherList` 设置类型（三级应用选择面板、`_` 前缀内部键，及内置应用快捷启动器与 `4×1` 长条规格）；1.8 新增 `Network` 网络能力代理、`image` 设置类型与 manifest `actions` 右键动作；1.9 新增 manifest `requiresNetwork` 声明与添加面板首次网络服务同意门控；1.10 新增 settings `slider` 类型（`min`/`max`/`step`，设置行渲染为滑块+数值框）；1.11 新增 settings `lockWhen` 声明式值联动（源触发值锁定目标 enum 值、恢复记忆、反向回退，经 `_lk_*` 内部键持久化））。
+- 当前宿主实现：`apiVersion = "1.12"`（1.1 新增 `Lyrics`；1.2 新增 `sizes`、`settings`、`widgetConfig` 及 GPU/NPU/磁盘 IO 监控；1.3 新增 `SystemInfo.updateMonitor` / `releaseMonitor` 多客户端监控；1.4 新增 `MediaPlayers` / `MediaPlayer` 与 `player` 设置类型；1.5 新增 `AudioVisualizer` 系统音频频谱代理；1.6 新增 `WidgetHost.activateWindow` 键盘焦点请求；1.7 新增 `DesktopApps` 桌面程序代理与 `launcherList` 设置类型（三级应用选择面板、`_` 前缀内部键，及内置应用快捷启动器与 `4×1` 长条规格）；1.8 新增 `Network` 网络能力代理、`image` 设置类型与 manifest `actions` 右键动作；1.9 新增 manifest `requiresNetwork` 声明与添加面板首次网络服务同意门控；1.10 新增 settings `slider` 类型（`min`/`max`/`step`，设置行渲染为滑块+数值框）；1.11 新增 settings `lockWhen` 声明式值联动（源触发值锁定目标 enum 值、恢复记忆、反向回退，经 `_lk_*` 内部键持久化）；1.12 新增 `Lyrics` 逐字卡拉OK属性（`karaokeActive` / `charSung` / `charTotal` / `sungText` / `unsungText` 与 `karaokeChanged` 信号），歌词 D-Bus 接口随 Ter-Music 歌词 API v7 迁移至 `cn.org.huansoft.ter_music.Lyrics`）。
 
 ## 10. 生命周期（当前范围）
 
