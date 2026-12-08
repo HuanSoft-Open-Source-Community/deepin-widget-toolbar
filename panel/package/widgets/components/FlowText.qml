@@ -64,52 +64,9 @@ Text {
         property real offset: root.flowOffset
         property real darkF: root.flowDark ? 1.0 : 0.0
 
-        fragmentShader: "
-        varying highp vec2 qt_TexCoord0;
-        uniform sampler2D source;
-        uniform lowp float qt_Opacity;
-        uniform vec4 glow;
-        uniform float phase;
-        uniform float span;
-        uniform float offset;
-        uniform float darkF;
-
-        highp float hueFromRgb(vec3 c) {
-            highp float maxc = max(c.r, max(c.g, c.b));
-            highp float minc = min(c.r, min(c.g, c.b));
-            highp float d = maxc - minc;
-            if (d < 0.0001)
-                return 0.0;
-            highp float h;
-            if (maxc == c.r)
-                h = mod((c.g - c.b) / d, 6.0);
-            else if (maxc == c.g)
-                h = (c.b - c.r) / d + 2.0;
-            else
-                h = (c.r - c.g) / d + 4.0;
-            h /= 6.0;
-            return h < 0.0 ? h + 1.0 : h;
-        }
-
-        vec3 hsl2rgb(float h, float s, float l) {
-            vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0,
-                0.0, 1.0);
-            return l + s * (k - 0.5) * (1.0 - abs(2.0 * l - 1.0));
-        }
-
-        void main() {
-            vec4 tex = texture2D(source, qt_TexCoord0);
-            if (tex.a < 0.02) {
-                gl_FragColor = vec4(0.0, 0.0, 0.0, 0.0);
-                return;
-            }
-            // 上色 = 基准色相 + 共享相位 + 左缘空间偏移 + 段内横向渐变
-            highp float h = hueFromRgb(glow.rgb) + phase + offset
-                + qt_TexCoord0.x * span;
-            h -= floor(h);
-            vec3 col = hsl2rgb(h, 0.78, darkF > 0.5 ? 0.62 : 0.50);
-            gl_FragColor = vec4(col, tex.a) * qt_Opacity;
-        }
-        "
+        // Qt6 的 ShaderEffect 只接受预烘焙的 .qsb（Qt Shader Tools），
+        // 内联 GLSL 字符串会被当作 URL 解析并失败；不要回退成字符串。
+        vertexShader: "shaders/FlowText.vert.qsb"
+        fragmentShader: "shaders/FlowText.frag.qsb"
     }
 }

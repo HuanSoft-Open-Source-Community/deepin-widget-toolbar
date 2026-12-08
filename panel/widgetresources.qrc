@@ -6,6 +6,8 @@
         <file alias="components/ColorUtils.qml">package/widgets/components/ColorUtils.qml</file>
         <file alias="components/FlowFill.qml">package/widgets/components/FlowFill.qml</file>
         <file alias="components/FlowText.qml">package/widgets/components/FlowText.qml</file>
+        <file alias="components/shaders/FlowText.vert.qsb">package/widgets/components/shaders/FlowText.vert.qsb</file>
+        <file alias="components/shaders/FlowText.frag.qsb">package/widgets/components/shaders/FlowText.frag.qsb</file>
         <file alias="components/KaraokeText.qml">package/widgets/components/KaraokeText.qml</file>
         <file alias="components/WidgetHostItem.qml">package/widgets/components/WidgetHostItem.qml</file>
         <file alias="components/DockMarginHelper.qml">package/widgets/components/DockMarginHelper.qml</file>
