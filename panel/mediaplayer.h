@@ -81,14 +81,18 @@ private Q_SLOTS:
     void onServiceRegistered(const QString &service);
     void onServiceUnregistered(const QString &service);
     void onPlayersChanged();
-    void onStateFetched(QDBusPendingCallWatcher *watcher);
+    void onStateFetched(QDBusPendingCallWatcher *watcher, quint64 stateSeq,
+                        const QString &service);
 
 private:
     void selectTarget();
     void connectToService(const QString &service);
     void fetchState();
-    void applyProperties(const QVariantMap &props);
-    void parseMetadata(const QVariant &metadata);
+    void applyProperties(const QVariantMap &props, bool fromStateFetch = false);
+    bool parseMetadata(const QVariant &metadata);
+    void requestPosition();
+    void invalidatePositionRequest();
+    qint64 clampPositionToLength(qint64 positionMs) const;
     void resetState();
     void updatePosition();
     void startPositionTimerIfNeeded();
@@ -105,6 +109,14 @@ private:
     QString m_artist;
     QString m_artUrl;
     QString m_trackId;
+    // 曲目身份：mpris:trackid 优先，缺失时用 title+artist 兜底；
+    // 首次加载视为换曲（m_trackIdentityKnown == false）。
+    QString m_trackIdentity;
+    bool m_trackIdentityKnown = false;
+    // 在途 GetAll 序号：切服务/重发/resetState 递增，迟到的 GetAll 回复必须丢弃。
+    quint64 m_stateFetchSerial = 0;
+    // 在途 Position 查询序号，换曲/换服务/seek/Seeked/resetState 递增使其失效。
+    quint64 m_positionRequestSeq = 0;
     bool m_fetchFailed = false;
     qint64 m_positionMs = 0;
     qint64 m_lengthMs = 0;
