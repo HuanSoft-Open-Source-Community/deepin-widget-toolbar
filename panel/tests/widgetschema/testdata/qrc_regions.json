@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "options": [
+    {"value": "qrc-city", "label": "资源城市", "label[en]": "Resource City",
+     "keywords": ["qrc"], "latitude": 1.5, "longitude": 2.5}
+  ]
+}

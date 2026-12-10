@@ -3,7 +3,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 cmake_minimum_required(VERSION 3.13)
-project(deepin-widget-toolbar VERSION 0.2.0.0 LANGUAGES CXX)
+project(deepin-widget-toolbar VERSION 0.3.0.0 LANGUAGES CXX)
+
+# 单元测试默认关闭（发布/Debian 构建不编译测试）；打开后 panel/tests/* 注册到
+# 顶层 CTest，可用 `ctest --test-dir <build>` 一次跑完。
+option(BUILD_TESTING "Build unit tests under panel/tests" OFF)
+enable_testing()
 
 # debhelper 的 cmake 构建系统会自动注入这些开关；显式引用它们，
 # 避免在 Debian 构建时出现 "Manually-specified variables were not used" 警告。

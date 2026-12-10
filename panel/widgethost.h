@@ -7,13 +7,14 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QVariantList>
 #include <QVariantMap>
 
 class WidgetManager;
 
 // 小组件宿主能力代理（QML 单例 org.deepin.widgettoolbar/WidgetHost）：
 // 小组件自身无法直接访问 WidgetManager，经本代理回写自身实例配置。
-// 当前暴露保存配置与键盘焦点请求两项能力。
+// 当前暴露配置回写、枚举候选读取、时区占用查询与键盘焦点请求等能力。
 class WidgetHost : public QObject
 {
     Q_OBJECT
@@ -22,6 +23,15 @@ public:
 
     // 保存该实例的配置；仅允许 manifest settings schema 中声明的 key
     Q_INVOKABLE bool saveConfig(const QString &instanceId, const QVariantMap &values);
+    // 读取实例某个 enum 设置项的当前选项（已本地化）：返回 value/label/
+    // label[en]/keywords/latitude/longitude 等字段，与设置面板展示同源
+    //（均来自 manifest schema / optionsFile）；未知实例、未知 key、非 enum
+    // 或当前值不在选项列表中时返回空 map。
+    Q_INVOKABLE QVariantMap settingOption(const QString &instanceId, const QString &key) const;
+    // 读取实例某个 enum 设置项的全部候选项（与 settingOption 同源，已本地化）：
+    // 天气卡片按当前位置坐标在内置地区库中找最近地区，需要完整选项列表。
+    // 未知实例、未知 key、非 enum 或选项为空时返回空列表。
+    Q_INVOKABLE QVariantList settingOptions(const QString &instanceId, const QString &key) const;
     // 其它实例 dials 中已使用的时区 id（世界时间跨实例地区唯一性用）
     Q_INVOKABLE QStringList usedZones(const QString &excludingInstanceId);
     // 小组件点击进入文本编辑（如便签）时请求 OS 键盘焦点：

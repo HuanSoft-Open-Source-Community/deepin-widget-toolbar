@@ -1,7 +1,7 @@
-# 小组件接口规范（v1.12）
+# 小组件接口规范（v1.13）
 
 > 本文档定义 deepin-widget-toolbar 面板（宿主）与小组件之间的开放接口契约。
-> 当前宿主接口版本：1.12；兼容 1.0~1.12 小组件（声明更高次版本的组件仍会加载，但宿主会告警）。
+> 当前宿主接口版本：1.13；兼容 1.0~1.13 小组件（声明更高次版本的组件仍会加载，但宿主会告警）。
 
 ## 1. 架构
 
@@ -33,7 +33,7 @@
 | `description` | string | 否 | 一句话描述 |
 | `icon` | string | 否 | 主题图标名（如 `appointment-new`），面板列表中显示。解析顺序：当前图标主题 → hicolor 兜底（均按 XDG 目录结构查找）→ 小组件自带 `icons/<图标名>.svg`（内置组件在 qrc `:/widgets/<id>/icons/`，第三方组件在其安装目录）→ 宿主通用占位图标 |
 | `version` | string | 是 | 组件自身版本，语义化版本号，如 `1.0.0`；宿主目前仅用于诊断（调试日志里记 `id@version`），不参与加载判定 |
-| `apiVersion` | string | 是 | 所需接口版本，当前为 `1.12`。宿主实现 `1.0`~`1.12`：主版本必须为 `1`（否则拒绝加载并告警），次版本高于宿主时**照常加载**但会打告警（缺的只是宿主尚未提供的能力，组件应自行降级） |
+| `apiVersion` | string | 是 | 所需接口版本，当前为 `1.13`。宿主实现 `1.0`~`1.13`：主版本必须为 `1`（否则拒绝加载并告警），次版本高于宿主时**照常加载**但会打告警（缺的只是宿主尚未提供的能力，组件应自行降级） |
 | `author` | string | 否 | 作者 |
 | `runtime` | string | 否 | 渲染运行时，当前仅支持 `qml`（默认值） |
 | `entry` | string | 是 | 入口文件（相对小组件目录），如 `main.qml` |
@@ -41,8 +41,23 @@
 | `sizes` | array | 否 | 可选尺寸数组，元素为 `{ "cols": 1, "rows": 1 }`；缺失时只允许 `defaultSize`，且 `defaultSize` 必须包含在其中 |
 | `actions` | array | 否 | 右键自定义动作（1.8 新增），元素为 `{ "id": "...", "label": "...", "label[<locale>]" }`；`id` 与 `label` 必填且非空（非法项直接丢弃，未声明时保持空列表）。宿主按声明顺序把动作渲染在右键菜单尺寸项之后、配置/移除之前，点击时回调小组件根对象的 `actionTriggered(actionId)`（根对象未实现该函数则安全忽略） |
 | `requiresNetwork` | bool | 否 | 声明组件需要访问网络（1.9 新增）；宿主在用户首次添加此类组件时弹出"使用网络服务提示"协议弹窗，同意（DConfig `networkConsentGranted`，全局一次、重启保留）后方可添加；仅接受 JSON bool，非 bool 值按 `false` 处理 |
+| `requiresLocation` | bool | 否 | 声明组件需要读取系统位置（1.13 新增）；宿主在添加此类组件时先弹出位置授权弹窗，同意（DConfig `locationConsentGranted`，全局一次、重启保留）后 `Location` 代理才允许请求，拒绝后同样写入 `locationConsentPrompted`；该键只在用户明确允许或拒绝后写入（按 Esc 或点弹窗外关闭不写），同一次安装内不反复打扰；运行 `uninstall.sh` 卸载会撤销调用者当前用户的这两个键（多用户机器请每个用户各运行一次）；dpkg/apt 执行 `debian/prerm` 的 remove/purge 会按活跃图形会话逐用户 best-effort 撤销（失败只告警、不阻断 dpkg，upgrade 保留）；重装后重新询问；仅接受 JSON bool，非 bool 值按 `false` 处理（避免字符串 `"true"` 绕过授权门控）。位置授权只影响**自动定位**：组件若通过普通设置项（如天气的“地区”）让用户手动选择位置，该设置不需要位置授权，也不得调用 `Location` |
 | `settings` | array | 否 | 配置项声明，供宿主生成右键“配置…”面板；元素字段见下文 |
 | `builtin` | bool | 内置专用 | 内置小组件标记（第三方包的 manifest 中应省略或为 false） |
+
+#### 首次添加的授权顺序（1.13）
+
+`requiresLocation` 与 `requiresNetwork` 的授权弹窗都由宿主在添加流程中统一处理，组件不能自行弹窗或
+绕过。两者同时声明时**先位置、后网络**：
+
+1. 位置步骤：用户选择只决定是否允许自动定位，**不决定是否添加**。“暂不”/Esc/点击弹窗外均关闭弹窗并
+   继续添加；拒绝后组件按自身降级策略处理（天气回退北京）。
+2. 位置步骤结束后才进入网络协议弹窗；**拒绝网络提示才取消本次添加**。
+3. 只声明 `requiresLocation` 时，位置步骤后直接添加；只声明 `requiresNetwork` 时只弹网络提示。
+4. 已授权（`locationConsentGranted=true`）或已明确选择过（`locationConsentPrompted=true`，仅由允许/拒绝写入，Esc 或点窗外关闭不写）时不再弹位置窗，直接走后续步骤；面板不可见或已有授权弹窗时不会重复发起添加。
+
+组件不应假定用户一定同意：无论用户是否授权定位，`addWidget` 都只发生一次，组件必须能在无位置数据时
+正常运行并选择合理的默认位置。
 
 配置 schema 元素字段：
 
@@ -50,11 +65,20 @@
 |---|---|---|
 | `key` | string | 配置键，不能为空 |
 | `type` | string | `boolean` / `enum` / `color` / `font` / `string` / `integer` / `timezoneList` / `player` / `launcherList` / `image` / `slider` |
-| `label` / `label[locale]` | string | 显示名称及本地化名称 |
+| `label` / `label[locale]` | string | 显示名称及本地化名称。查找顺序：`label[<完整 locale>]`（如 `en_US`；键名大小写不敏感，`-` 与 `_` 等价）→ `label[<语言>]`（如 `en`）→ `label`；空字符串视为未提供并继续回退。选项没有可用 `label` 时回退为 `String(value)` |
 | `default` | 任意 | 默认值 |
-| `options` | array | `enum`/`color` 的候选项，元素含 `value`、`label`、`label[locale]`；`font` 的候选由宿主从 `Qt.fontFamilies()` 生成；`timezoneList` 的候选由宿主从 `Timezones` 生成；`player` 的候选由宿主从 `MediaPlayers.players` 生成 |
+| `options` | array | `enum`/`color` 的候选项，元素含 `value`、`label`、`label[locale]`；选项 `value` 支持字符串（含空串）、数字与布尔：数值保留数字类型、不转成字符串，空串是合法值；对象、数组、`null`、`NaN`、`Infinity` 的选项直接丢弃。`label` 缺省回退 `String(value)`。`font` 的候选由宿主从 `Qt.fontFamilies()` 生成；`timezoneList` 的候选由宿主从 `Timezones` 生成；`player` 的候选由宿主从 `MediaPlayers.players` 生成 |
+| `searchable` | bool | 仅 `enum`（1.13 新增）：为 `true` 时设置面板把该行改为“当前值 + 搜索按钮”，点击打开**正则搜索弹窗**（实时过滤、非法正则就地提示、点击条目立即写回）。`false`/缺省保持下拉框；非 `enum` 类型忽略此字段 |
+| `optionsFile` | string | 仅 `enum`（1.13 新增）：把大列表放到小组件目录下的 JSON 文件（如天气的 `regions.json`）。只接受相对小组件目录的 `.json` 路径或内置组件的 qrc 路径（`:/widgets/<id>/...json`），拒绝绝对路径、`..`、反斜杠与非 `.json`；文件上限 1 MiB、候选上限 5000 项；根可为数组或 `{ "options": [...] }`。加载失败只告警并**回退到 manifest 内联 `options`**，不影响设置面板其它行 |
+| `keywords` | array&lt;string&gt;（选项字段） | 选项的附加搜索词（1.13 新增；也接受单个字符串，去空白、去重）。只参与搜索匹配，不改变展示值 |
+| `matchFields` | array&lt;string&gt;（选项/schema 字段） | 追加参与搜索的选项字段名（1.13 新增），如 `["country"]`。搜索始终匹配 `label`、各语言 `label[locale]`、`value` 与 `keywords`；schema 级 `matchFields` 会下发给未自带该项的选项（选项自带者以选项为准） |
+| `latitude` / `longitude` | number（选项字段） | 选项携带的 WGS84 坐标（1.13 新增），如地区列表供天气直接取用。必须成对且为有限数：纬度 ±90、经度 ±180，缺一项或越界的**整条选项被跳过**。当前值对应的坐标可经 `WidgetHost.settingOption()` 取得，全部候选可经 `WidgetHost.settingOptions()` 取得 |
 | `min` / `max` / `step` | number | `slider`（1.10 新增）的取值范围与步长；缺省时宿主按 `min=0`、`max=100`、`step=1` 处理 |
 | `lockWhen` | object | 值联动声明（1.11 新增）：`{ "key": 源键, "is": 触发值, "as": 锁定值 }`，声明"源项值等于触发值时，本项（须为 `enum`）被强制为 `as`"。详见下方联动说明 |
+
+搜索由宿主统一实现：大小写不敏感，匹配 `label`、各语言 `label[locale]`、`value`、`keywords` 与选项
+`matchFields` 指定的字段；写回的是稳定 `value`（不是显示名），因此切换语言后配置不失效。搜索过程不触发
+网络或定位请求、不改写配置，只有点击条目才写回。
 
 配置键以 `_` 开头者为**内部键**（如应用快捷启动器的首启预置标记）：宿主设置面板自动跳过这类行，小组件可经 `WidgetHost.saveConfig` 或设置弹窗回写；其余规则与普通键一致。
 
@@ -220,6 +244,92 @@ span = 元素宽度占比）。
 - **安全**：请求 User-Agent 为 `deepin-widget-toolbar/1.8`；重定向仅允许同等或更安全协议
   （https→https，禁降级明文）；传输超时 15 秒。
 
+### Location（系统定位代理，1.13 新增）
+
+> **定位能力由宿主代理**：小组件不能直接访问系统 D-Bus 或 GeoClue2。宿主在用户已授予位置授权的前提下，
+> 经系统总线上的 GeoClue2（`org.freedesktop.GeoClue2`）取一次当前位置并缓存；未授权时 `refresh()`
+> 立即以 `permission-denied` 失败，**不产生任何 D-Bus 调用**。
+
+授权门控：manifest 声明 `requiresLocation: true` 的组件，添加时由添加面板先弹位置授权。用户同意写入
+DConfig `locationConsentGranted`（全局一次、重启保留），同时把 `locationConsentPrompted` 置位；用户明确拒绝
+也把 `locationConsentPrompted` 置位，但按 Esc 或点击弹窗外关闭既不记录 prompted，也不影响下次再次触发。
+同一次安装内不再重复打扰；运行 `uninstall.sh` 卸载会撤销调用者当前用户的 `locationConsentGranted` 与 `locationConsentPrompted`（即使保留面板设置
+和小组件数据；多用户机器请每个用户各运行一次）；任何一步无法验证撤销时，脚本会打印失败步骤与手动 reset 命令并以非零码退出。通过 dpkg/apt 移除或 purge 时，`debian/prerm` 会按活跃图形会话逐用户 best-effort 撤销这两个键：单个用户失败只告警、
+不阻断 dpkg，`upgrade` 不撤销（升级后按保留值决定是否重新询问），重装后首次添加重新询问。宿主启动时读取这两个标记并同步给 `Location`：仅 `allowed == true`
+时允许请求；运行中撤销授权会立即丢弃缓存与在途请求。
+
+| 属性 | 类型 | 说明 |
+|---|---|---|
+| `allowed` | bool | 当前是否已获用户授权；由宿主按 DConfig 同步，组件只读 |
+| `loading` | bool | 是否有在途定位请求 |
+| `hasLocation` | bool | 是否已有可用位置（等价于 `location` 非空） |
+| `error` | string | 最近一次失败的错误码（成功或尚未请求时为空串） |
+| `location` | object | 位置对象，字段见下表；未取到或已失效时为空对象 |
+
+`location` 对象字段：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `latitude` / `longitude` | real | WGS84 十进制度；缺失或越界（纬度 ±90、经度 ±180 之外）按失败处理，不会带病下发 |
+| `accuracy` | real | 水平精度（米），来自 GeoClue `Accuracy` 属性；未知时为 0 |
+| `timestamp` | int | 取到位置的时间，Unix 毫秒；GeoClue 未提供时用宿主收到结果的时刻 |
+| `source` | string | 固定为 `geoclue`，便于组件区分未来可能新增的数据源 |
+| `description` | string | GeoClue 可选属性 `Location.Description`；宿主折叠空白后原样透传，属性缺失或定位源不提供时为空串（字段仍存在，便于组件不用区分“缺失/空值”）。内容不保证是地名：WiFi/基站源回退 IP 定位时，GeoClue 会写入形如 `<fallback> fallback (from <source> data)` 的机器标记（如 `ipf fallback (from WiFi data)`，来源也可能是 `3GPP + WiFi`）；普通定位成功时也可能直接写入纯数据源标签（`WiFi`、`3GPP`、`3GPP + WiFi`、`GeoIP`、`GPS GGA`、`GPS RMC`、`GPS GGA+RMC`）。两类内容都不是地名，组件不得原样展示，须按空描述兜底。上游明确该属性不可依赖 |
+
+| 方法 | 签名 | 说明 |
+|---|---|---|
+| `refresh` | `void refresh(bool force = false)` | 请求位置。`force=true` 绕过 15 分钟缓存；并发调用合并为同一在途请求；未授权时立即失败且不发 D-Bus |
+
+| 信号 | 说明 |
+|---|---|
+| `locationChanged()` | `location` / `hasLocation` 变化 |
+| `loadingChanged(bool)` | 在途状态变化 |
+| `errorChanged(string)` | 错误码变化 |
+| `allowedChanged(bool)` | 授权状态变化 |
+
+错误码：
+
+| 错误码 | 含义 |
+|---|---|
+| `permission-denied` | 未授权位置；授权在请求期间被撤销（宿主不向 GeoClue 发起调用，撤销时在途请求被丢弃、缓存清空）；或 GeoClue 拒绝 `AddAgent`——通常因 `org.deepin.dde-shell` 不在 conf.d 白名单（drop-in 未安装时同样如此），日志会指明所需安装路径 |
+| `unavailable` | 系统定位服务不可用：系统总线未连接、GeoClue 服务缺失/未注册、进程内本地 Agent 对象注册失败 |
+| `timeout` | 8 秒内未完成定位；在途请求会被取消 |
+| `failed` | 其他失败（`GetClient`/`Start`/属性读取失败、返回坐标非法等） |
+
+约束与说明：
+
+- 成功结果缓存 15 分钟；失败后 60 秒内不重复请求 GeoClue（避免服务异常时的重试风暴），
+  退避期内 `refresh()` 直接返回上次错误码。全异步，绝不阻塞 UI 线程。
+- 宿主进程内注册 GeoClue Agent（`/org/freedesktop/GeoClue2/Agent`，属性 `MaxAccuracyLevel=4`），
+  `AddAgent` 时以 `DesktopId="org.deepin.dde-shell"` 匹配安装包提供的 drop-in 白名单
+  （`/etc/geoclue/conf.d/50-deepin-widgettoolbar.conf`），之后 `GetClient` → 订阅 `LocationUpdated` →
+  `Start` → 读取 `Location` 属性 → `Stop`。任一步失败按上表映射错误码并给出 qWarning 诊断，
+  且不重试风暴。该 drop-in **不含任何 app 段**：没有预授权条目，白名单只用于 Agent 注册。
+- 上游授权现实：GeoClue 只从 flatpak cgroup scope 解析调用方的 `xdg_id`，非 flatpak 进程（包括宿主）
+  的 `xdg_id` 恒为 `NULL`，会被当作 *system app* 直接 `complete_start()`，**不会**回调 Agent 的
+  `AuthorizeApp`——有没有 app 段或 `.desktop` 文件都不改变这一点。因此 Agent 的四条件授权
+  （用户同意 + `Start` 在途 + 匹配 desktop id + 合法精度）只在 GeoClue 真正回调时生效（flatpak 路径）；
+  宿主对小组件的边界是 DConfig 位置同意：未同意前 `Location` 绝不发起 D-Bus 请求。
+- 上游单 Agent 槽位：GeoClue 2.7.2 按用户仅保留一个 Agent，宿主注册后占用该槽位，其他 flatpak 应用的定位授权回调可能被路由到宿主 Agent 并遭拒绝；这是上游可用性副作用，不是授权绕过，也不能据此声称应用沙箱。
+- 仅单次取点，不做持续跟踪；组件不应把精确坐标写入日志或上报。取不到位置时的降级策略
+  （如回退到默认城市）由组件自行决定，宿主不代选。
+- 定位失败的常见原因：系统未安装 `geoclue-2.0`（`unavailable`），或 `org.deepin.dde-shell` 不在
+  GeoClue Agent 白名单导致 `AddAgent` 被拒（`permission-denied`，日志指明安装路径）。白名单由安装包内的
+  `/etc/geoclue/conf.d/50-deepin-widgettoolbar.conf` 提供（升级/卸载 geoclue 包不会互相覆盖）；缺少时
+  按上表失败并告警，不影响组件添加与运行。Agent 的 `AuthorizeApp` 对其他应用一律返回 `(false, 0)`，
+  且只对同时满足四条件的宿主 `Start` 授权一次，不会把位置权限扩散给别的进程。
+- 代理不做反向地理编码，地名只来自 GeoClue 的可选 `description`，**不可依赖**（WiFi/GeoIP 源通常只回坐标）。
+  该字段还可能是机器标记或纯数据源标签：WiFi/基站源回退 IP 定位时，GeoClue 写入
+  `<fallback> fallback (from <source> data)`（如 `ipf fallback (from WiFi data)`）；普通定位成功时也可能直接写入 `WiFi`、`3GPP`、`3GPP + WiFi`、`GeoIP`、`GPS GGA`、`GPS RMC`、`GPS GGA+RMC`；两者都不是地名。
+  展示层须把机器标记与纯源标签视同空描述；空描述、标记、纯源标签走同一兜底路径。天气组件复用设置面板的包内地区表（`regions.json`）：经
+  `WidgetHost.settingOptions` 取全量候选，描述为空、是上述机器标记或纯源标签时在 50 km 内取最近地区拼成
+  “当前位置 <位置>”，再不行显示“当前位置 39.90°N, 116.41°E”这类格式化坐标，三态都不空白；
+  地区表完全离线，不联网、不需要 key，也不是反查系统。注意 IP 回退的坐标可能很粗（实测
+  `accuracy` 25000 米），不要据此暗示精确位置。Qt 6.8 起 QML 默认禁止 `XMLHttpRequest` 读本地/qrc
+  文件，组件不要自行拉 `regions.json`，应走宿主接口。其它需要城市名的组件应同样复用自己声明的地区表。
+- 位置授权只覆盖自动定位：手动地区设置是普通配置，不读取本代理、不需要授权，也不会读取系统位置
+  （见 `WidgetHost.settingOption`）。拒绝授权后天气回退北京，用户可随时在“设置 → 地区”中改选。
+
 ### SystemInfo（系统监视数据）
 
 | 属性 | 类型 | 说明 |
@@ -380,13 +490,26 @@ span = 元素宽度占比）。
 
 信号：`epochMsChanged()`（整秒变化时发出；同一秒内只发一次）。
 
-### WidgetHost（实例配置回写 / 键盘焦点请求）
+### WidgetHost（实例配置回写 / 枚举候选读取 / 键盘焦点请求）
 
 | 方法 | 签名 | 说明 |
 |---|---|---|
 | `saveConfig` | `bool saveConfig(string instanceId, object values)` | 保存该实例的配置；仅允许 manifest `settings` 中声明的 key，供小组件在运行期（如缩放补位）持久化设置 |
+| `settingOption` | `object settingOption(string instanceId, string key)` | 查询某个 `enum` 配置**当前选中项**的规范化结果（1.13 新增），与设置面板同源（同一 schema/`optionsFile`、同一本地化规则）。返回 `{ value, label, label[en], keywords: string[], latitude, longitude }`；`label` 按与设置面板相同的 locale 规则展开（`label[<完整 locale>]` → `label[<语言>]` → `label`，空值跳过）；`label[en]` 恒为英文标签，缺 `label[en]` 时回退 `label`；`keywords` 恒为数组（无则空数组）；无合法坐标时 `latitude`/`longitude` 为 `undefined`（字段仍在）。未知实例/键、非 `enum`、候选为空或当前值不在候选中时返回空对象 |
+| `settingOptions` | `array settingOptions(string instanceId, string key)` | 查询某个 `enum` 配置的**全部候选项**（1.13 新增），与 `settingOption` 同源（同一 schema/`optionsFile`、同一本地化规则），用于需要按坐标/关键字自行筛选的组件（如天气按当前位置找最近地区）。每项含 `{ value, label, label[en], keywords: string[], latitude, longitude }`，`auto` 项可无坐标；未知实例/键、非 `enum` 或候选为空时返回空数组 |
 | `usedZones` | `string[] usedZones(string excludingInstanceId)` | 其它实例 `dials` 配置中已使用的时区 id（世界时间跨实例地区唯一性用） |
 | `activateWindow` | `void activateWindow()` | 小组件点击进入文本编辑（如便签）时请求 OS 键盘焦点。X11 下面板是 Dock/Notification 类窗口，kwin 不因点击授予键盘焦点，仅 QML 取焦时光标会闪但按键无法送达；本调用随用户手势请求窗口激活（未被 kwin 接受时宿主再直设 X 输入焦点兜底）。Wayland 下为无副作用请求。仅应在确实需要键盘输入的用户手势中调用，避免普通点击（如媒体控制）抢走其它应用的键盘焦点 |
+
+### SettingsSearch（设置选项正则搜索，1.13 新增）
+
+> 设置面板的 `searchable` 枚举弹窗与 `WidgetHost.settingOption` 共用同一份解析结果；搜索本身不建网络
+> 连接、不读位置，只做字符串匹配。组件不直接调用它，声明 `searchable`/`optionsFile`/`keywords`/`matchFields`
+> 即可获得该交互。
+
+| 方法 | 签名 | 说明 |
+|---|---|---|
+| `isValidPattern` | `bool isValidPattern(string pattern)` | 空模式合法（表示不过滤）；长度上限 128；正则编译失败或含灾难性回溯形态（如 `(a+)+` 的嵌套量词）返回 `false`，由弹窗就地提示 |
+| `filter` | `array filter(array options, string pattern)` | 大小写不敏感地匹配 `value`、`label`、各语言 `label[locale]`、`keywords` 与 `matchFields` 字段；空模式返回全部选项，非法模式返回空数组（不抛异常） |
 
 ### AudioVisualizer（系统音频频谱）
 
@@ -464,26 +587,53 @@ span = 元素宽度占比）。
   `~/.local/share/org.deepin.ds.widgettoolbar/widgets/<id>/`。
 - 卸载：删除该目录（内置小组件拒绝卸载）。
 
-## 9. 版本兼容策略
+## 9. 与 dde-shell 的关系（面板插件边界）
 
-- 小组件声明 `apiVersion`；宿主加载时先校验主版本：非 `1` 则拒绝加载并告警（不静默失败）；次版本高于宿主实现（当前 `1.12`）时照常加载，但会打一条明确告警，便于定位"组件功能不全"。宿主版本常量见 `panel/widgettypes.h` 的 `WidgetTypes::kApiMinorVersion`，须与本文档保持一致。
+本工具条是 dde-shell 2.x 的 **Panel 插件** `org.deepin.ds.widgettoolbar`，不是独立应用，也不是一组
+DApplet。内置小组件（含天气）是宿主 qrc 里的 QML 资源卡片，由本插件统一加载、布局与渲染：
+
+| 项目 | 值 | 说明 |
+|---|---|---|
+| 插件 Id | `org.deepin.ds.widgettoolbar` | 与历史版本一致，升级不改 |
+| `metadata.json` | `ContainmentType: Panel`、`Url: main.qml`、`Category: DDE` | 安装于 `/usr/share/dde-shell/org.deepin.ds.widgettoolbar/` |
+| 插件库 | `/usr/lib/<triplet>/dde-shell/org.deepin.ds.widgettoolbar.so` | 继承 `DPanel` 并由 `D_APPLET_CLASS(WidgetToolbarPanel)` 注册，由 dde-shell 加载 |
+| 小组件资源 | `/usr/share/dde-shell/org.deepin.ds.widgettoolbar/widgets/<id>/` | 内置卡片随插件安装，不能单独安装或卸载 |
+| 翻译 | `/usr/share/dde-shell/org.deepin.ds.widgettoolbar/translations/*.qm` | 由 dde-shell 翻译机制加载 |
+
+边界约定：
+
+- 天气卡片**不新增 dde-shell 插件**：不注册新的 `Plugin.Id`、不新增 `D_APPLET_CLASS` 工厂或
+  `dde-shell/plugins/*.so`，也不改变本插件的安装路径与 `ContainmentType`。
+- 不使用 dde-shell 私有接口，也不经 `dde-tray-loader` 的托盘插件接口（托盘按钮是同一安装包的
+  独立部件，与内置卡片互不依赖）；面板与卡片只使用 dde-shell 公开的 QML 能力（`DPanel` 的附加
+  属性如 `Panel.widgetManager`、公开主题组件）和本文档列出的宿主代理。
+- 主题、字体、图标与国际化遵循 DTK/dde-shell：颜色与字体取自 DTK 主题（不硬编码）、图标按
+  XDG 主题查找、文案经 `.ts`/`.qm` 翻译；不引入独立设置守护进程或常驻服务。
+- 安装本工具条即获得全部内置卡片，**不需要也不应提示用户安装独立的天气 applet**；卸载同一包即
+  全部移除。
+
+## 10. 版本兼容策略
+
+- 小组件声明 `apiVersion`；宿主加载时先校验主版本：非 `1` 则拒绝加载并告警（不静默失败）；次版本高于宿主实现（当前 `1.13`）时照常加载，但会打一条明确告警，便于定位"组件功能不全"。宿主版本常量见 `panel/widgettypes.h` 的 `WidgetTypes::kApiMinorVersion`，须与本文档保持一致。
 - 宿主新增接口走次版本递增，不破坏既有小组件（1.0 小组件仍可加载）。
-- 当前宿主实现：`apiVersion = "1.12"`（1.1 新增 `Lyrics`；1.2 新增 `sizes`、`settings`、`widgetConfig` 及 GPU/NPU/磁盘 IO 监控；1.3 新增 `SystemInfo.updateMonitor` / `releaseMonitor` 多客户端监控；1.4 新增 `MediaPlayers` / `MediaPlayer` 与 `player` 设置类型；1.5 新增 `AudioVisualizer` 系统音频频谱代理；1.6 新增 `WidgetHost.activateWindow` 键盘焦点请求；1.7 新增 `DesktopApps` 桌面程序代理与 `launcherList` 设置类型（三级应用选择面板、`_` 前缀内部键，及内置应用快捷启动器与 `4×1` 长条规格）；1.8 新增 `Network` 网络能力代理、`image` 设置类型与 manifest `actions` 右键动作；1.9 新增 manifest `requiresNetwork` 声明与添加面板首次网络服务同意门控；1.10 新增 settings `slider` 类型（`min`/`max`/`step`，设置行渲染为滑块+数值框）；1.11 新增 settings `lockWhen` 声明式值联动（源触发值锁定目标 enum 值、恢复记忆、反向回退，经 `_lk_*` 内部键持久化）；1.12 新增 `Lyrics` 逐字卡拉OK属性（`karaokeActive` / `charSung` / `charTotal` / `sungText` / `unsungText` 与 `karaokeChanged` 信号），歌词 D-Bus 接口随 Ter-Music 歌词 API v7 迁移至 `cn.org.huansoft.ter_music.Lyrics`）。
+- 当前宿主实现：`apiVersion = "1.13"`（1.1 新增 `Lyrics`；1.2 新增 `sizes`、`settings`、`widgetConfig` 及 GPU/NPU/磁盘 IO 监控；1.3 新增 `SystemInfo.updateMonitor` / `releaseMonitor` 多客户端监控；1.4 新增 `MediaPlayers` / `MediaPlayer` 与 `player` 设置类型；1.5 新增 `AudioVisualizer` 系统音频频谱代理；1.6 新增 `WidgetHost.activateWindow` 键盘焦点请求；1.7 新增 `DesktopApps` 桌面程序代理与 `launcherList` 设置类型（三级应用选择面板、`_` 前缀内部键，及内置应用快捷启动器与 `4×1` 长条规格）；1.8 新增 `Network` 网络能力代理、`image` 设置类型与 manifest `actions` 右键动作；1.9 新增 manifest `requiresNetwork` 声明与添加面板首次网络服务同意门控；1.10 新增 settings `slider` 类型（`min`/`max`/`step`，设置行渲染为滑块+数值框）；1.11 新增 settings `lockWhen` 声明式值联动（源触发值锁定目标 enum 值、恢复记忆、反向回退，经 `_lk_*` 内部键持久化）；1.12 新增 `Lyrics` 逐字卡拉OK属性（`karaokeActive` / `charSung` / `charTotal` / `sungText` / `unsungText` 与 `karaokeChanged` 信号），歌词 D-Bus 接口随 Ter-Music 歌词 API v7 迁移至 `cn.org.huansoft.ter_music.Lyrics`）；1.13 新增 `Location` 系统定位代理（授权门控、15 分钟缓存、并发合并、8 秒超时、失败退避；位置对象附带 GeoClue 可选 `description`）与 manifest `requiresLocation` 声明、首次添加“先位置后网络”的授权顺序（DConfig `locationConsentGranted` / `locationConsentPrompted`），以及可搜索枚举配置（settings `searchable` / `optionsFile` / `keywords` / `matchFields`、`WidgetHost.settingOption` / `settingOptions` 与 `SettingsSearch`、枚举选项的 `latitude`/`longitude` 坐标，支撑天气的 440 项地区正则搜索与最近地区兜底）。
 
-## 10. 生命周期（当前范围）
+## 11. 生命周期（当前范围）
 
 已实现：加载（添加 → 注入上下文 → 渲染）、移除实例、卸载（第三方）、数据持久化。
 
 规划中（后续版本）：`onActivate/onDeactivate`（滚入/滚出可视区）、`onResize`、
 `onSuspend/onResume`、`onThemeChanged` 主题令牌下发、DBus 权限模型、事件总线。
 
-## 11. 已知限制
+## 12. 已知限制
 
 - 网格支持长按拖放调整位置；右键菜单可切换 `sizes` 声明的占位尺寸，切换时冲突实例联动避让并持久化。
 - 小组件设置页由 manifest `settings` schema 自动生成，支持列出的基础类型及 `timezoneList`。
 - 明文网络与任意路径访问不可达：网络访问已以受控代理形式开放（`Network`，仅 https、限大小、
   下载落盘与 `FileIO` 同沙箱），小组件仍不允许直接发起网络请求；也不允许直接访问系统 D-Bus
   与音频服务，只能使用宿主能力代理
-  （`FileIO` / `Network` / `SystemInfo` / `Lyrics` / `Timezones` / `ClockTime` / `WidgetHost` / `MediaPlayers` / `MediaPlayer` / `AudioVisualizer` / `DesktopApps`）。
-- 联网组件的添加受同意门控（1.9）：未同意"使用网络服务提示"前不能添加声明 `requiresNetwork` 的组件——不同意/Esc/关闭弹窗均不添加、不写配置；同意一次（DConfig `networkConsentGranted`，全局生效、重启保留）后不再询问。门控仅作用于新增实例流程，不影响已添加实例的运行。
+  （`FileIO` / `Network` / `Location` / `SystemInfo` / `Lyrics` / `Timezones` / `ClockTime` / `WidgetHost` / `MediaPlayers` / `MediaPlayer` / `AudioVisualizer` / `DesktopApps`）。
+- 联网组件的添加受同意门控（1.9）：未同意"使用网络服务提示"前不能添加声明 `requiresNetwork` 的组件——不同意/Esc/关闭弹窗均不添加、不写配置；同意一次（DConfig `networkConsentGranted`，全局生效、重启保留）后不再询问。门控仅作用于新增实例流程，不影响已添加实例的运行；同时声明 `requiresLocation` 时先位置后网络（见 §3）。
+- 位置服务的添加与读取受授权门控（1.13）：未同意位置授权前 `Location.allowed` 为 `false`，`refresh()` 立即返回 `permission-denied` 且不发 D-Bus；授权全局一次、重启保留；`locationConsentPrompted` 只在明确允许/拒绝后写入，拒绝后同一次安装不反复弹窗；运行 `uninstall.sh` 卸载（即使保留用户数据）会撤销调用者当前用户的这两个键（多用户请各用户分别运行），dpkg/apt 移除/purge 时 `debian/prerm` 按活跃图形会话逐用户 best-effort 撤销、失败只告警、upgrade 保留，重装后重新询问。定位依赖系统 GeoClue2 与安装包提供的 `/etc/geoclue/conf.d/50-deepin-widgettoolbar.conf` 白名单；未安装 GeoClue 时报 `unavailable`，白名单缺失导致 `AddAgent` 被拒时报 `permission-denied`，均非静默失败。
+- 位置授权只覆盖自动定位，手动地区选择与它相互独立（1.13）：手动城市走普通设置项，不读系统位置、不需要授权；拒绝授权或定位失败后天气回退北京并显示“北京（默认）”，用户可随时在“设置 → 地区”改选。`Location` 不做反向地理编码；自动定位成功时显示“当前位置 <位置>”：优先 GeoClue 的可选属性 `Location.Description`（经常为空），但它也可能是 WiFi/基站源回退 IP 定位时写入的机器标记（形如 `<fallback> fallback (from <source> data)`，如 `ipf fallback (from WiFi data)`），或普通定位成功时直接写入的纯数据源标签（`WiFi`、`3GPP`、`3GPP + WiFi`、`GeoIP`、`GPS GGA`、`GPS RMC`、`GPS GGA+RMC`），都不是地名；`Location` 仍原样透传该属性，天气组件把这些情况一并按空描述处理，在 50 km 内用内置地区库做离线最近地区兜底，再不行显示格式化坐标，绝不只剩空泛的“当前位置”，也绝不显示标记或标签原文。IP 回退的坐标可能很粗（实测 `accuracy` 25000 米），不应据此暗示精确位置。
 - 小组件间事件总线（`bus.emit/on`）未实现。

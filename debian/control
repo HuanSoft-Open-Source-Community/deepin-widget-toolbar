@@ -19,7 +19,8 @@ Architecture: any
 Depends: ${shlibs:Depends},
          ${misc:Depends},
          dde-shell (>= 2.0.52),
-         dde-tray-loader (>= 2.0.38)
+         dde-tray-loader (>= 2.0.38),
+         geoclue-2.0
 Description: Vista-style widget toolbar for the deepin desktop
  Sidebar panel plugin for dde-shell hosting widgets on a 4-column grid,
  together with a dde-tray-loader dock tray button that toggles the panel.

@@ -32,3 +32,6 @@
 /debian/debhelper-build-stamp
 /debian/*.substvars
 /debian/deepin-widget-toolbar/
+
+# AgentTeams runtime state
+/.agent-teams/

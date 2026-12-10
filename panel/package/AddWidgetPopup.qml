@@ -34,12 +34,74 @@ PanelPopup {
     // 安装/卸载操作结果提示（临时显示）
     property string statusText: ""
     property bool statusError: false
+    // 首次添加流程中的待添加组件：位置步骤结束后继续网络步骤或直接添加。
+    // 任意完成/取消路径都会清空，避免残留状态造成重复添加。
+    property string pendingWidgetId: ""
+    // 添加流程代号：每次发起添加 +1；位置弹窗关闭后的延迟续接据此丢弃过期
+    // 流程，防止"旧回调 + 新点击"造成重复添加
+    property int addFlowToken: 0
     // 网络协议弹窗记录的待添加组件：同意后立即添加；不同意/Esc/关闭则清空不添加
     property string pendingNetworkWidgetId: ""
     function showStatus(text, isError) {
         control.statusText = text
         control.statusError = isError
         statusTimer.restart()
+    }
+
+    // 添加流程入口：位置授权（首次）→ 网络授权（首次）→ 添加。
+    // 位置授权只影响自动定位，不影响设置中的正则搜索/手动选择城市；
+    // 位置步骤被暂不或关闭时仍以北京兜底继续添加。
+    function requestAdd(widgetId) {
+        // 添加面板不可见、管理器不可用或已有授权弹窗打开时忽略：
+        // 保证不会同时弹两个窗口或重复添加
+        if (!control.popupVisible || !Panel.widgetManager
+                || locationConsentDialog.opened || networkConsentDialog.opened)
+            return
+        control.addFlowToken += 1
+        control.pendingWidgetId = widgetId
+        control.pendingNetworkWidgetId = ""
+        if (Panel.widgetManager.widgetRequiresLocation(widgetId)
+                && !Panel.locationConsentGranted
+                && !Panel.locationConsentPrompted) {
+            locationConsentDialog.open()
+        } else {
+            control.continueAdd(widgetId)
+        }
+    }
+
+    // 位置步骤结束（允许/暂不/Esc/点外部）后进入下一步：需要网络且未授权
+    // 则弹网络弹窗，否则直接添加。用 Qt.callLater 让位置弹窗先完成关闭，
+    // 保证两个授权弹窗不会同时出现。
+    function continueAdd(widgetId) {
+        // 面板已关闭、管理器不可用或没有待添加目标时不得继续，杜绝幽灵卡片
+        if (widgetId.length === 0 || !control.popupVisible || !Panel.widgetManager)
+            return
+        control.pendingWidgetId = ""
+        if (Panel.widgetManager.widgetRequiresNetwork(widgetId)
+                && !Panel.networkConsentGranted) {
+            control.pendingNetworkWidgetId = widgetId
+            networkConsentDialog.open()
+        } else {
+            Panel.widgetManager.addWidget(widgetId)
+        }
+    }
+
+    // 结束整个添加流程并收起授权弹窗（面板关闭、添加完成或取消时调用）。
+    function resetAddFlow() {
+        control.addFlowToken += 1
+        control.pendingWidgetId = ""
+        control.pendingNetworkWidgetId = ""
+        if (locationConsentDialog.opened)
+            locationConsentDialog.close()
+        if (networkConsentDialog.opened)
+            networkConsentDialog.close()
+    }
+
+    // 添加面板隐藏（失焦/叉号/切换侧栏）时结束流程：清空待添加组件并
+    // 关闭授权弹窗，不留"面板已关仍继续添加"的幽灵卡片。
+    onPopupVisibleChanged: {
+        if (!popupVisible)
+            control.resetAddFlow()
     }
 
     // 右上角圆形叉号关闭按钮
@@ -194,16 +256,10 @@ PanelPopup {
                                 hoverEnabled: true
                                 enabled: !installed
                                 onClicked: {
-                                    // 网络同意门控：首次添加声明 requiresNetwork 的组件时
-                                    // 先弹协议弹窗（记录待添加组件，不立即添加）；同意后
-                                    // 全局落盘并执行本次添加，未声明/已同意则直接添加
-                                    if (Panel.widgetManager.widgetRequiresNetwork(widgetId)
-                                            && !Panel.networkConsentGranted) {
-                                        control.pendingNetworkWidgetId = widgetId
-                                        networkConsentDialog.open()
-                                    } else {
-                                        Panel.widgetManager.addWidget(widgetId)
-                                    }
+                                    // 授权门控顺序由 requestAdd 统一处理：
+                                    // 首次添加需要位置的组件先弹位置授权，再按需
+                                    // 弹网络授权；都未声明或都已同意则直接添加
+                                    control.requestAdd(widgetId)
                                 }
                             }
                         }
@@ -332,6 +388,137 @@ PanelPopup {
                     control.showStatus(qsTr("Widget installed"), false)
                 } else {
                     control.showStatus(qsTr("Install failed: invalid or unsafe package"), true)
+                }
+            }
+        }
+
+        // 位置服务提示确认框：首次添加声明 requiresLocation 的组件时，
+        // 先于网络协议弹窗出现。只有用户做出明确选择才落盘：
+        //   允许 → locationConsentGranted=true（宿主 setter 同步 prompted）；
+        //   暂不 → locationConsentPrompted=true，本次安装不再重复询问；
+        //   Esc/点外部 → 不写任何标记（未作出选择），下次添加仍会询问。
+        // 卡片在三条路径上都照常添加并以北京兜底；位置授权只影响自动定位，
+        // 不影响设置中搜索/手选城市。卸载脚本会撤销这两个键，重装后重新询问。
+        Popup {
+            id: locationConsentDialog
+            parent: contentCard
+            anchors.centerIn: parent
+            width: parent.width - 24
+            modal: true
+            dim: true
+            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+            padding: 16
+            // Popup 默认不抢焦点，显式获取焦点后 Esc 才能命中 closePolicy
+            focus: true
+
+            // 刻意不在 onOpened/onClosed 写 locationConsentPrompted：
+            // 弹窗只要展示过就算"已询问"会把 Esc/点外部/面板被关闭等
+            // "用户并未选择"的路径也永久标记，导致此后不再询问。只有下面
+            // 两个按钮的 onClicked 才记录明确选择。
+
+            // 允许/暂不/Esc/点外部都走这里：先记下待添加组件与流程代号，
+            // 再于下一事件循环进入网络步骤（或直接添加），确保两个弹窗
+            // 不同时出现；期间若发起了新流程或面板已关闭则放弃本次续接。
+            onClosed: {
+                var widgetId = control.pendingWidgetId
+                var token = control.addFlowToken
+                if (control.popupVisible && widgetId.length > 0) {
+                    Qt.callLater(function() {
+                        if (control.addFlowToken !== token
+                                || control.pendingWidgetId !== widgetId)
+                            return
+                        control.continueAdd(widgetId)
+                    })
+                }
+            }
+
+            background: Rectangle {
+                radius: DTK.platformTheme.windowRadius
+                color: palette.window
+                border.width: 1
+                border.color: Qt.rgba(0, 0, 0, 0.15)
+            }
+
+            contentItem: ColumnLayout {
+                width: parent.width
+                spacing: 12
+
+                // 默认按钮：Enter 触发"允许"（Esc/点外部仍走 closePolicy）
+                Shortcut {
+                    sequences: ["Return", "Enter"]
+                    enabled: locationConsentDialog.opened
+                    onActivated: locationAllowButton.clicked()
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("Location Services Notice")
+                    font: DTK.fontManager.t5
+                    color: palette.windowText
+                    wrapMode: Text.Wrap
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("This card can use the Linux system location service (GeoClue) to get your current location and show local weather.")
+                    font: DTK.fontManager.t6
+                    color: palette.windowText
+                    opacity: 0.8
+                    wrapMode: Text.Wrap
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("If you decline, the card is still added and uses Beijing as the default city.")
+                    font: DTK.fontManager.t6
+                    color: palette.windowText
+                    opacity: 0.8
+                    wrapMode: Text.Wrap
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("Location permission only affects automatic location. You can still search for and select a city in this card's settings.")
+                    font: DTK.fontManager.t6
+                    color: palette.windowText
+                    opacity: 0.8
+                    wrapMode: Text.Wrap
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 4
+                    Layout.bottomMargin: 10
+
+                    Button {
+                        // DTK 按钮默认 140 宽，两个会撑出 content 264 的可视区
+                        Layout.maximumWidth: 120
+                        Layout.preferredWidth: 120
+                        text: qsTr("Not Now")
+                        onClicked: {
+                            // 明确拒绝：记录已询问，本次安装不再反复弹窗。
+                            // 卸载脚本会撤销该标记，重装后重新询问。
+                            Panel.locationConsentPrompted = true
+                            locationConsentDialog.close()
+                        }
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    RecommandButton {
+                        id: locationAllowButton
+                        Layout.maximumWidth: 120
+                        Layout.preferredWidth: 120
+                        text: qsTr("Allow")
+                        onClicked: {
+                            // 明确允许：先记录"已询问"，再记录授权（宿主
+                            // setter 也会同步 prompted，显式写入避免依赖实现
+                            // 顺序）；实际添加由 onClosed 统一继续，避免重复添加
+                            Panel.locationConsentPrompted = true
+                            Panel.locationConsentGranted = true
+                            locationConsentDialog.close()
+                        }
+                    }
                 }
             }
         }

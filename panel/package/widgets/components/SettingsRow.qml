@@ -23,6 +23,20 @@ RowLayout {
     property string key: modelData.key
     property string type: modelData.type
     property var options: modelData.options ? modelData.options : []
+    // enum 大列表（如天气地区）：searchable=true 时选项可达数百项，ComboBox
+    // 弹层不便检索，改为“当前值按钮 + 可搜索对话框”。
+    property bool searchableEnum: type === "enum" && modelData.searchable === true
+    property string currentEnumValue: host.values[key] !== undefined
+                                  ? String(host.values[key]) : ""
+
+    function enumLabel() {
+        for (var i = 0; i < options.length; i++) {
+            if (String(options[i].value) === currentEnumValue)
+                return options[i].label ? String(options[i].label)
+                                        : String(options[i].value)
+        }
+        return currentEnumValue
+    }
 
     Layout.fillWidth: true
     spacing: 8
@@ -58,7 +72,8 @@ RowLayout {
     ComboBox {
         Layout.fillWidth: true
         Layout.minimumWidth: 120
-        visible: type === "enum"
+        // 可搜索 enum 用下方按钮 + 对话框，普通 enum 保持原 ComboBox。
+        visible: type === "enum" && !root.searchableEnum
         model: options
         textRole: "label"
         currentIndex: {
@@ -70,6 +85,59 @@ RowLayout {
         }
         onActivated: function (i) {
             host.commit(key, options[i].value)
+        }
+    }
+
+    Item {
+        Layout.fillWidth: true
+        Layout.minimumWidth: 120
+        Layout.preferredHeight: 32
+        visible: root.searchableEnum
+
+        Rectangle {
+            anchors.fill: parent
+            radius: 6
+            color: palette.button
+            border.width: 1
+            border.color: palette.mid
+        }
+
+        Text {
+            anchors.left: parent.left
+            anchors.leftMargin: 8
+            anchors.right: enumArrow.left
+            anchors.rightMargin: 8
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.enumLabel()
+            color: palette.buttonText
+            elide: Text.ElideRight
+        }
+
+        Text {
+            id: enumArrow
+            anchors.right: parent.right
+            anchors.rightMargin: 8
+            anchors.verticalCenter: parent.verticalCenter
+            text: "▾"
+            color: palette.buttonText
+            opacity: 0.7
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: optionSearchDialog.openFor(root.currentEnumValue)
+        }
+
+        OptionSearchDialog {
+            id: optionSearchDialog
+            hostPopupWindow: root.host ? root.host.popupWindow : null
+            hostHeight: root.host ? root.host.height : 520
+            options: root.options
+            currentValue: root.currentEnumValue
+            onOptionSelected: function (value) {
+                root.host.commit(root.key, value)
+            }
         }
     }
 

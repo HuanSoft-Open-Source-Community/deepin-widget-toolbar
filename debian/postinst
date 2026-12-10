@@ -36,8 +36,26 @@ restart_dde() {
     fi
 }
 
+
+# GeoClue2 只在启动时解析 /etc/geoclue/conf.d；安装后尽量重启一次，使新增的
+# drop-in 立即生效。失败不中断安装：没有 geoclue 时天气组件回退北京即可。
+restart_geoclue() {
+    if ! command -v systemctl >/dev/null 2>&1; then
+        return 0
+    fi
+    if ! systemctl -q is-active geoclue.service >/dev/null 2>&1; then
+        return 0
+    fi
+    if systemctl try-restart geoclue.service >/dev/null 2>&1; then
+        echo "deepin-widget-toolbar: geoclue.service restarted to load the panel drop-in"
+    else
+        echo "deepin-widget-toolbar: could not restart geoclue.service; automatic location falls back to Beijing until it restarts"
+    fi
+}
+
 case "$1" in
     configure)
+        restart_geoclue
         restart_dde
         ;;
     abort-upgrade|abort-remove|abort-deconfigure)

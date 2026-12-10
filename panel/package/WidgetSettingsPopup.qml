@@ -180,6 +180,7 @@ PanelPopup {
         todo: ["textColor", "titleBackgroundColor", "titleTextColor",
             "contentBackgroundColor", "lineColor"],
         worldtime: ["backgroundColor", "textColor", "dialBackgroundColor"],
+        weather: ["backgroundColor", "textColor", "accentColor"],
         lyrics: ["backgroundColor"],
         spectrum: ["backgroundColor"]
     })

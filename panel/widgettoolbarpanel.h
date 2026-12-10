@@ -21,6 +21,7 @@ class WidgetListModel;
 class WindowGuard;
 class PanelAvoidWatcher;
 class DesktopApps;
+class Location;
 class QQuickWindow;
 class QQmlEngine;
 
@@ -40,6 +41,11 @@ class WidgetToolbarPanel : public DPanel
     // 网络服务同意标记：首次添加声明 requiresNetwork 的组件时由添加面板弹协议
     // 弹窗，同意后全局生效（此后任何联网组件直接添加，重启保留），经 DConfig 持久化
     Q_PROPERTY(bool networkConsentGranted READ networkConsentGranted WRITE setNetworkConsentGranted NOTIFY networkConsentGrantedChanged FINAL)
+    // 位置授权标记：首次添加声明 requiresLocation 的组件时先弹位置授权弹窗。
+    // granted 表示用户已同意，prompted 表示授权弹窗已经展示过（拒绝后不再反复
+    // 打扰）；两者都经 DConfig 持久化。granted=true 时同时置 prompted=true。
+    Q_PROPERTY(bool locationConsentGranted READ locationConsentGranted WRITE setLocationConsentGranted NOTIFY locationConsentGrantedChanged FINAL)
+    Q_PROPERTY(bool locationConsentPrompted READ locationConsentPrompted WRITE setLocationConsentPrompted NOTIFY locationConsentPromptedChanged FINAL)
     // 多任务视图（MMV）避让运行时状态：true 时面板窗口临时隐藏。仅由 kwin 的
     // MultitaskStateChanged 信号驱动，不持久化，也不改变 visible/托盘高亮；
     // MMV 退出后绑定表达式自动恢复面板显示
@@ -75,6 +81,10 @@ public:
     void setShowCardNames(bool showCardNames);
     bool networkConsentGranted() const;
     void setNetworkConsentGranted(bool granted);
+    bool locationConsentGranted() const;
+    void setLocationConsentGranted(bool granted);
+    bool locationConsentPrompted() const;
+    void setLocationConsentPrompted(bool prompted);
     bool multitaskAvoided() const;
     bool panelAvoided() const;
     // 应用版本（编译期注入，见 panel/CMakeLists.txt 的 WIDGETTOOLBAR_VERSION）
@@ -106,6 +116,8 @@ Q_SIGNALS:
     void cardTransparentChanged(bool cardTransparent);
     void showCardNamesChanged(bool showCardNames);
     void networkConsentGrantedChanged(bool granted);
+    void locationConsentGrantedChanged(bool granted);
+    void locationConsentPromptedChanged(bool prompted);
     void multitaskAvoidedChanged(bool multitaskAvoided);
     void panelAvoidedChanged(bool panelAvoided);
     void debugModeChanged(bool debugMode);
@@ -140,6 +152,11 @@ private:
     bool m_showCardNames = true;
     // 网络服务同意标记：默认未同意（首次添加联网组件需弹协议弹窗）
     bool m_networkConsentGranted = false;
+    // 位置授权标记：默认未同意、未弹窗；Location 仅在 granted 时允许请求
+    bool m_locationConsentGranted = false;
+    bool m_locationConsentPrompted = false;
+    // 位置服务代理：init() 注册为 QML 单例 Location，与 DConfig 授权标记同步
+    Location *m_location = nullptr;
     bool m_multitaskAvoided = false;
     // 已收到过 MultitaskStateChanged：用于压掉 watchMultitaskView() 的异步初始态
     // 应答（迟到的旧值不得覆盖更新的信号值）

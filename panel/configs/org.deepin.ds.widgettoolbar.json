@@ -57,6 +57,28 @@
             "permissions": "readwrite",
             "visibility": "private"
         },
+        "locationConsentGranted": {
+            "value": false,
+            "serial": 0,
+            "flags": [],
+            "name": "Location consent granted",
+            "name[zh_CN]": "已同意位置授权",
+            "description": "Whether the user granted the panel access to the system location service (GeoClue2) for widgets that declare requiresLocation",
+            "description[zh_CN]": "用户是否已允许面板为声明 requiresLocation 的小组件访问系统定位服务（GeoClue2）；未授权时位置代理不会发起任何定位请求",
+            "permissions": "readwrite",
+            "visibility": "private"
+        },
+        "locationConsentPrompted": {
+            "value": false,
+            "serial": 0,
+            "flags": [],
+            "name": "Location consent prompted",
+            "name[zh_CN]": "位置授权已询问",
+            "description": "Whether the user has explicitly allowed or declined the location permission prompt; written only after that choice (Esc or an outside click does not count) and cleared together with the grant when the plugin is uninstalled",
+            "description[zh_CN]": "用户是否已明确允许或拒绝位置授权；仅在该选择后写入（按 Esc 或点击弹窗外不计），卸载插件时会与授权一并清除",
+            "permissions": "readwrite",
+            "visibility": "private"
+        },
         "debugMode": {
             "value": false,
             "serial": 0,

@@ -102,6 +102,30 @@
         <source>The service is used only to fetch online content. No personal data is uploaded.</source>
         <translation>该服务仅用于获取在线内容，不会上传任何个人数据。</translation>
     </message>
+    <message>
+        <source>Location Services Notice</source>
+        <translation>位置服务提示</translation>
+    </message>
+    <message>
+        <source>This card can use the Linux system location service (GeoClue) to get your current location and show local weather.</source>
+        <translation>此卡片可使用 Linux 系统定位服务（GeoClue）获取当前位置，显示当地天气。</translation>
+    </message>
+    <message>
+        <source>If you decline, the card is still added and uses Beijing as the default city.</source>
+        <translation>若暂不授权，卡片仍会添加，并使用北京作为默认城市。</translation>
+    </message>
+    <message>
+        <source>Location permission only affects automatic location. You can still search for and select a city in this card&apos;s settings.</source>
+        <translation>位置授权仅影响自动定位；你仍可在此卡片的设置中搜索并选择城市。</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>暂不</translation>
+    </message>
+    <message>
+        <source>Allow</source>
+        <translation>允许</translation>
+    </message>
 </context>
 <context>
     <name>AppPickerBody</name>
@@ -139,6 +163,29 @@
     <message>
         <source>OK</source>
         <translation>确定</translation>
+    </message>
+</context>
+<context>
+    <name>OptionSearchDialog</name>
+    <message>
+        <source>Search options</source>
+        <translation>搜索选项</translation>
+    </message>
+    <message>
+        <source>Type to search</source>
+        <translation>输入以搜索</translation>
+    </message>
+    <message>
+        <source>Invalid search pattern</source>
+        <translation>搜索表达式无效</translation>
+    </message>
+    <message>
+        <source>No matching options</source>
+        <translation>没有匹配的选项</translation>
+    </message>
+    <message>
+        <source>Fix the search pattern to see options</source>
+        <translation>请修正搜索表达式后再查看选项</translation>
     </message>
 </context>
 <context>
@@ -410,6 +457,166 @@
     <message>
         <source>Choose an image in settings</source>
         <translation>点击设置选择图片</translation>
+    </message>
+    <message>
+        <source>km/h</source>
+        <translation>km/h</translation>
+    </message>
+    <message>
+        <source>Current location</source>
+        <translation>当前位置</translation>
+    </message>
+    <message>
+        <source>Beijing (default)</source>
+        <translation>北京（默认）</translation>
+    </message>
+    <message>
+        <source>Selected region</source>
+        <translation>所选地区</translation>
+    </message>
+    <message>
+        <source>Today</source>
+        <translation>今天</translation>
+    </message>
+    <message>
+        <source>Tmrw</source>
+        <translation>明天</translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation>晴</translation>
+    </message>
+    <message>
+        <source>Partly cloudy</source>
+        <translation>多云</translation>
+    </message>
+    <message>
+        <source>Overcast</source>
+        <translation>阴</translation>
+    </message>
+    <message>
+        <source>Fog</source>
+        <translation>雾</translation>
+    </message>
+    <message>
+        <source>Drizzle</source>
+        <translation>毛毛雨</translation>
+    </message>
+    <message>
+        <source>Rain</source>
+        <translation>雨</translation>
+    </message>
+    <message>
+        <source>Snow</source>
+        <translation>雪</translation>
+    </message>
+    <message>
+        <source>Sleet</source>
+        <translation>雨夹雪</translation>
+    </message>
+    <message>
+        <source>Thunderstorm</source>
+        <translation>雷暴</translation>
+    </message>
+    <message>
+        <source>Feels like</source>
+        <translation>体感</translation>
+    </message>
+    <message>
+        <source>Humidity</source>
+        <translation>湿度</translation>
+    </message>
+    <message>
+        <source>Wind</source>
+        <translation>风速</translation>
+    </message>
+    <message>
+        <source>Sunrise</source>
+        <translation>日出</translation>
+    </message>
+    <message>
+        <source>Sunset</source>
+        <translation>日落</translation>
+    </message>
+    <message>
+        <source>Updated just now</source>
+        <translation>刚刚更新</translation>
+    </message>
+    <message>
+        <source>Updated %1 min ago</source>
+        <translation>%1 分钟前更新</translation>
+    </message>
+    <message>
+        <source>Updated %1 hr ago</source>
+        <translation>%1 小时前更新</translation>
+    </message>
+    <message>
+        <source>Data is stale</source>
+        <translation>数据已过期</translation>
+    </message>
+    <message>
+        <source>Refreshing…</source>
+        <translation>正在刷新…</translation>
+    </message>
+    <message>
+        <source>Loading weather…</source>
+        <translation>正在获取天气…</translation>
+    </message>
+    <message>
+        <source>Locating…</source>
+        <translation>正在获取位置…</translation>
+    </message>
+    <message>
+        <source>Click to retry</source>
+        <translation>点击重试</translation>
+    </message>
+    <message>
+        <source>Weather service unavailable</source>
+        <translation>天气服务暂时不可用</translation>
+    </message>
+    <message>
+        <source>Weather service unavailable (HTTP %1)</source>
+        <translation>天气服务暂时不可用（HTTP %1）</translation>
+    </message>
+    <message>
+        <source>Request timed out</source>
+        <translation>请求超时</translation>
+    </message>
+    <message>
+        <source>Failed to parse weather data</source>
+        <translation>天气数据解析失败</translation>
+    </message>
+    <message>
+        <source>Failed to load weather</source>
+        <translation>天气加载失败</translation>
+    </message>
+    <message>
+        <source>Weather</source>
+        <translation>天气</translation>
+    </message>
+    <message>
+        <source>Weather: %1, %2, %3</source>
+        <translation>天气：%1，%2，%3</translation>
+    </message>
+    <message>
+        <source>Failed to load weather: %1</source>
+        <translation>天气加载失败：%1</translation>
+    </message>
+    <message>
+        <source>7-day forecast</source>
+        <translation>近 7 日天气</translation>
+    </message>
+    <message>
+        <source>3-day forecast</source>
+        <translation>近 3 日天气</translation>
+    </message>
+    <message>
+        <source>%1, %2, high %3, low %4</source>
+        <translation>%1，%2，最高 %3，最低 %4</translation>
+    </message>
+    <message>
+        <source>No weather data</source>
+        <translation>暂时没有天气数据</translation>
     </message>
 </context>
 </TS>

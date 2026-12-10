@@ -102,6 +102,30 @@
         <source>The service is used only to fetch online content. No personal data is uploaded.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Location Services Notice</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This card can use the Linux system location service (GeoClue) to get your current location and show local weather.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>If you decline, the card is still added and uses Beijing as the default city.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Location permission only affects automatic location. You can still search for and select a city in this card&apos;s settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Allow</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>AppPickerBody</name>
@@ -139,6 +163,29 @@
     <message>
         <source>OK</source>
         <translation></translation>
+    </message>
+</context>
+<context>
+    <name>OptionSearchDialog</name>
+    <message>
+        <source>Search options</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Type to search</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Invalid search pattern</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No matching options</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fix the search pattern to see options</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -409,6 +456,166 @@
     </message>
     <message>
         <source>Choose an image in settings</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>km/h</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Current location</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Beijing (default)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Selected region</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Today</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tmrw</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Clear</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Partly cloudy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Overcast</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Fog</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drizzle</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rain</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Snow</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sleet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Thunderstorm</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Feels like</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Humidity</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wind</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sunrise</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sunset</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Updated just now</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Updated %1 min ago</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Updated %1 hr ago</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Data is stale</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Refreshing…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Loading weather…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Locating…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Click to retry</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Weather service unavailable</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Weather service unavailable (HTTP %1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Request timed out</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Failed to parse weather data</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Failed to load weather</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Weather</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Weather: %1, %2, %3</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Failed to load weather: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>7-day forecast</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>3-day forecast</source>
+        <translation>previsão do tempo para 3 dias</translation>
+    </message>
+    <message>
+        <source>%1, %2, high %3, low %4</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No weather data</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
