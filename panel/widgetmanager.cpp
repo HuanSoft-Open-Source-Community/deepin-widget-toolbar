@@ -371,6 +371,11 @@ bool WidgetManager::widgetRequiresNetwork(const QString &widgetId) const
     return m_widgetRequiresNetwork.value(widgetId, false);
 }
 
+bool WidgetManager::widgetRequiresLocation(const QString &widgetId) const
+{
+    return m_widgetRequiresLocation.value(widgetId, false);
+}
+
 QString WidgetManager::instanceConfigPath(const QString &instanceId) const
 {
     const Instance *inst = findInstance(instanceId);
@@ -612,6 +617,7 @@ void WidgetManager::scanWidgets()
     m_widgets.clear();
     m_widgetActions.clear();
     m_widgetRequiresNetwork.clear();
+    m_widgetRequiresLocation.clear();
     int builtinCount = 0;
     int thirdPartyCount = 0;
 
@@ -738,22 +744,22 @@ WidgetManager::WidgetInfo WidgetManager::readManifest(const QString &dir, bool b
     if (!info.supportedSizes.contains(info.defaultSize))
         info.supportedSizes.prepend(info.defaultSize);
 
-    info.settingsSchema = WidgetSchema::parseSettingsSchema(obj.value("settings").toArray());
+    // 传入小组件目录：enum 设置项的 optionsFile（如天气地区列表）相对它加载，
+    // 与 WidgetHost.settingOption 共用同一份解析结果。
+    info.settingsSchema = WidgetSchema::parseSettingsSchema(obj.value("settings").toArray(),
+                                                          info.dir);
 
     // 声明式右键动作：[{ "id": "...", "label": "...", "label[zh_CN]": "..." }]。
-    // 与 settings 的 label 走同一套本地化辅助（WidgetSchema::localeKey）；
-    // id 或 label 缺失的非法项直接丢弃，未声明时保持空列表。
+    // 与 settings 的 label 走同一套本地化候选（label[完整 locale] →
+    // label[语言] → label）；id 或 label 缺失的非法项直接丢弃。
     QVariantList actions;
     const QJsonArray actionEntries = obj.value("actions").toArray();
-    const QString localizedActionLabel = WidgetSchema::localeKey("label");
     for (const QJsonValue &value : actionEntries) {
         if (!value.isObject())
             continue;
         const QJsonObject actionObj = value.toObject();
         const QString actionId = actionObj.value("id").toString();
-        QString label = actionObj.value("label").toString();
-        if (actionObj.contains(localizedActionLabel))
-            label = actionObj.value(localizedActionLabel).toString();
+        const QString label = WidgetSchema::localizedValue(actionObj, QStringLiteral("label"));
         if (actionId.isEmpty() || label.isEmpty())
             continue;
         actions.append(QVariantMap{
@@ -768,10 +774,15 @@ WidgetManager::WidgetInfo WidgetManager::readManifest(const QString &dir, bool b
     const QJsonValue networkFlag = obj.value("requiresNetwork");
     m_widgetRequiresNetwork.insert(info.id, networkFlag.isBool() && networkFlag.toBool());
 
-    // 多语言名称：name[zh_CN] 等
-    const QString lk = WidgetSchema::localeKey("name");
-    if (obj.contains(lk))
-        info.name = obj.value(lk).toString();
+    // 位置授权门控声明：与 requiresNetwork 同一套"非 bool 视作 false"规则，
+    // 避免第三方用字符串 "true" 之类绕过用户尚未同意的位置授权。
+    const QJsonValue locationFlag = obj.value("requiresLocation");
+    m_widgetRequiresLocation.insert(info.id, locationFlag.isBool() && locationFlag.toBool());
+
+    // 多语言名称：name[zh_CN] / name[en] 等；无本地化命中时回退 name。
+    const QString localizedName = WidgetSchema::localizedValue(obj, QStringLiteral("name"));
+    if (!localizedName.isEmpty())
+        info.name = localizedName;
 
     if (info.name.isEmpty())
         info.name = info.id;

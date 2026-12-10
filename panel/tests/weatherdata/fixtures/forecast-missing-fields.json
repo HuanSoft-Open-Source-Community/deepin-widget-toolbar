@@ -1,0 +1,17 @@
+{
+    "timezone": "Europe/Berlin",
+    "utc_offset_seconds": 3600,
+    "current": {
+        "time": "2025-01-02T23:15",
+        "temperature_2m": 3.5,
+        "is_day": 0,
+        "weather_code": 1
+    },
+    "daily": {
+        "time": ["2025-01-02", "2025-01-03"],
+        "temperature_2m_max": [4.2, 5.1],
+        "temperature_2m_min": [-1.1, 0.2],
+        "sunrise": ["", "2025-01-03T08:12"],
+        "sunset": ["2025-01-02T16:02", ""]
+    }
+}

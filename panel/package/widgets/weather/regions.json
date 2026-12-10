@@ -1,0 +1,6694 @@
+{
+  "version": 1,
+  "metadata": {
+    "generatedBy": "panel/tools/generate-regions.py",
+    "default": "auto",
+    "attribution": {
+      "zh_CN": "天气数据来自 Open-Meteo.com（CC BY 4.0）。地区数据：GeoNames（CC BY 4.0）、Open-Meteo Geocoding（CC BY 4.0）、Administrative-divisions-of-China（MIT）。",
+      "en": "Weather data by Open-Meteo.com (CC BY 4.0). Region data: GeoNames (CC BY 4.0), Open-Meteo Geocoding (CC BY 4.0) and Administrative-divisions-of-China (MIT)."
+    },
+    "sources": [
+      {
+        "id": "geonames-cities15000",
+        "name": "GeoNames cities15000",
+        "url": "https://download.geonames.org/export/dump/cities15000.zip",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "snapshot": "2026-12-08",
+        "sha256": "a8d9b205f6aa6c6e9201ab001a9e649217cd49ac48bd4c8be49101063510b77b"
+      },
+      {
+        "id": "open-meteo-geocoding",
+        "name": "Open-Meteo Geocoding",
+        "url": "https://open-meteo.com/en/docs/geocoding-api",
+        "license": "CC BY 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "snapshot": "2026-12-08",
+        "note": "仅用于校准直辖市/厦门/三沙等少量坐标，数值见脚本覆盖表"
+      },
+      {
+        "id": "administrative-divisions-of-china",
+        "name": "Administrative-divisions-of-China",
+        "url": "https://github.com/modood/Administrative-divisions-of-China",
+        "license": "MIT",
+        "licenseUrl": "https://github.com/modood/Administrative-divisions-of-China/blob/master/LICENSE",
+        "snapshot": "c49d495b40ac73eb1a66f6eeae5f8fd10696f035"
+      }
+    ],
+    "counts": {
+      "chinese": 337,
+      "international": 102,
+      "total": 440
+    },
+    "coordinateDecimals": 4,
+    "keywords": "中文名、英文名、拼音全拼、拼音首字母与常见别名"
+  },
+  "options": [
+    {
+      "value": "auto",
+      "label": "自动定位",
+      "label[en]": "Automatic",
+      "keywords": [
+        "auto",
+        "automatic",
+        "location",
+        "geoclue",
+        "定位",
+        "自动",
+        "当前位置"
+      ]
+    },
+    {
+      "value": "CN-110000",
+      "label": "北京",
+      "label[en]": "Beijing",
+      "country": "CN",
+      "keywords": [
+        "北京",
+        "Beijing",
+        "bj",
+        "北京市"
+      ],
+      "latitude": 39.9042,
+      "longitude": 116.4074
+    },
+    {
+      "value": "CN-120000",
+      "label": "天津",
+      "label[en]": "Tianjin",
+      "country": "CN",
+      "keywords": [
+        "天津",
+        "Tianjin",
+        "tj",
+        "天津市"
+      ],
+      "latitude": 39.0842,
+      "longitude": 117.2009
+    },
+    {
+      "value": "CN-130100",
+      "label": "石家庄",
+      "label[en]": "Shijiazhuang",
+      "country": "CN",
+      "keywords": [
+        "石家庄",
+        "Shijiazhuang",
+        "sjz",
+        "石家庄市",
+        "CN-1301"
+      ],
+      "latitude": 38.0414,
+      "longitude": 114.4786
+    },
+    {
+      "value": "CN-130200",
+      "label": "唐山",
+      "label[en]": "Tangshan",
+      "country": "CN",
+      "keywords": [
+        "唐山",
+        "Tangshan",
+        "ts",
+        "唐山市",
+        "CN-1302"
+      ],
+      "latitude": 39.6438,
+      "longitude": 118.1832
+    },
+    {
+      "value": "CN-130300",
+      "label": "秦皇岛",
+      "label[en]": "Qinhuangdao",
+      "country": "CN",
+      "keywords": [
+        "秦皇岛",
+        "Qinhuangdao",
+        "qhd",
+        "秦皇岛市",
+        "CN-1303"
+      ],
+      "latitude": 39.941,
+      "longitude": 119.5894
+    },
+    {
+      "value": "CN-130400",
+      "label": "邯郸",
+      "label[en]": "Handan",
+      "country": "CN",
+      "keywords": [
+        "邯郸",
+        "Handan",
+        "hd",
+        "邯郸市",
+        "CN-1304"
+      ],
+      "latitude": 36.61,
+      "longitude": 114.4876
+    },
+    {
+      "value": "CN-130500",
+      "label": "邢台",
+      "label[en]": "Xingtai",
+      "country": "CN",
+      "keywords": [
+        "邢台",
+        "Xingtai",
+        "xt",
+        "邢台市",
+        "CN-1305"
+      ],
+      "latitude": 37.0622,
+      "longitude": 114.4927
+    },
+    {
+      "value": "CN-130600",
+      "label": "保定",
+      "label[en]": "Baoding",
+      "country": "CN",
+      "keywords": [
+        "保定",
+        "Baoding",
+        "bd",
+        "保定市",
+        "CN-1306"
+      ],
+      "latitude": 38.8729,
+      "longitude": 115.4625
+    },
+    {
+      "value": "CN-130700",
+      "label": "张家口",
+      "label[en]": "Zhangjiakou",
+      "country": "CN",
+      "keywords": [
+        "张家口",
+        "Zhangjiakou",
+        "zjk",
+        "张家口市",
+        "CN-1307"
+      ],
+      "latitude": 40.7834,
+      "longitude": 114.8714
+    },
+    {
+      "value": "CN-130800",
+      "label": "承德",
+      "label[en]": "Chengde",
+      "country": "CN",
+      "keywords": [
+        "承德",
+        "Chengde",
+        "cd",
+        "承德市",
+        "CN-1308"
+      ],
+      "latitude": 40.9519,
+      "longitude": 117.9588
+    },
+    {
+      "value": "CN-130900",
+      "label": "沧州",
+      "label[en]": "Cangzhou",
+      "country": "CN",
+      "keywords": [
+        "沧州",
+        "Cangzhou",
+        "cz",
+        "沧州市",
+        "CN-1309"
+      ],
+      "latitude": 38.3112,
+      "longitude": 116.8533
+    },
+    {
+      "value": "CN-131000",
+      "label": "廊坊",
+      "label[en]": "Langfang",
+      "country": "CN",
+      "keywords": [
+        "廊坊",
+        "Langfang",
+        "lf",
+        "廊坊市",
+        "CN-1310"
+      ],
+      "latitude": 39.5208,
+      "longitude": 116.7147
+    },
+    {
+      "value": "CN-131100",
+      "label": "衡水",
+      "label[en]": "Hengshui",
+      "country": "CN",
+      "keywords": [
+        "衡水",
+        "Hengshui",
+        "hs",
+        "衡水市",
+        "CN-1311"
+      ],
+      "latitude": 37.7391,
+      "longitude": 115.6835
+    },
+    {
+      "value": "CN-140100",
+      "label": "太原",
+      "label[en]": "Taiyuan",
+      "country": "CN",
+      "keywords": [
+        "太原",
+        "Taiyuan",
+        "ty",
+        "太原市",
+        "CN-1401"
+      ],
+      "latitude": 37.8694,
+      "longitude": 112.5603
+    },
+    {
+      "value": "CN-140200",
+      "label": "大同",
+      "label[en]": "Datong",
+      "country": "CN",
+      "keywords": [
+        "大同",
+        "Datong",
+        "dt",
+        "大同市",
+        "CN-1402"
+      ],
+      "latitude": 40.0936,
+      "longitude": 113.2914
+    },
+    {
+      "value": "CN-140300",
+      "label": "阳泉",
+      "label[en]": "Yangquan",
+      "country": "CN",
+      "keywords": [
+        "阳泉",
+        "Yangquan",
+        "yq",
+        "阳泉市",
+        "CN-1403"
+      ],
+      "latitude": 37.8575,
+      "longitude": 113.5633
+    },
+    {
+      "value": "CN-140400",
+      "label": "长治",
+      "label[en]": "Changzhi",
+      "country": "CN",
+      "keywords": [
+        "长治",
+        "Changzhi",
+        "cz",
+        "长治市",
+        "CN-1404"
+      ],
+      "latitude": 36.1839,
+      "longitude": 113.1053
+    },
+    {
+      "value": "CN-140500",
+      "label": "晋城",
+      "label[en]": "Jincheng",
+      "country": "CN",
+      "keywords": [
+        "晋城",
+        "Jincheng",
+        "jc",
+        "晋城市",
+        "CN-1405"
+      ],
+      "latitude": 35.5022,
+      "longitude": 112.8328
+    },
+    {
+      "value": "CN-140600",
+      "label": "朔州",
+      "label[en]": "Shuozhou",
+      "country": "CN",
+      "keywords": [
+        "朔州",
+        "Shuozhou",
+        "sz",
+        "朔州市",
+        "CN-1406"
+      ],
+      "latitude": 39.3158,
+      "longitude": 112.4225
+    },
+    {
+      "value": "CN-140700",
+      "label": "晋中",
+      "label[en]": "Jinzhong",
+      "country": "CN",
+      "keywords": [
+        "晋中",
+        "Jinzhong",
+        "jz",
+        "晋中市",
+        "CN-1407"
+      ],
+      "latitude": 37.684,
+      "longitude": 112.7547
+    },
+    {
+      "value": "CN-140800",
+      "label": "运城",
+      "label[en]": "Yuncheng",
+      "country": "CN",
+      "keywords": [
+        "运城",
+        "Yuncheng",
+        "yc",
+        "运城市",
+        "CN-1408"
+      ],
+      "latitude": 35.0231,
+      "longitude": 110.9928
+    },
+    {
+      "value": "CN-140900",
+      "label": "忻州",
+      "label[en]": "Xinzhou",
+      "country": "CN",
+      "keywords": [
+        "忻州",
+        "Xinzhou",
+        "xz",
+        "忻州市",
+        "CN-1409"
+      ],
+      "latitude": 38.4092,
+      "longitude": 112.7333
+    },
+    {
+      "value": "CN-141000",
+      "label": "临汾",
+      "label[en]": "Linfen",
+      "country": "CN",
+      "keywords": [
+        "临汾",
+        "Linfen",
+        "lf",
+        "临汾市",
+        "CN-1410"
+      ],
+      "latitude": 36.0889,
+      "longitude": 111.5189
+    },
+    {
+      "value": "CN-141100",
+      "label": "吕梁",
+      "label[en]": "Luliang",
+      "country": "CN",
+      "keywords": [
+        "吕梁",
+        "Luliang",
+        "ll",
+        "吕梁市",
+        "CN-1411"
+      ],
+      "latitude": 37.5192,
+      "longitude": 111.1444
+    },
+    {
+      "value": "CN-150100",
+      "label": "呼和浩特",
+      "label[en]": "Hohhot",
+      "country": "CN",
+      "keywords": [
+        "呼和浩特",
+        "Hohhot",
+        "huhehaote",
+        "hhht",
+        "呼和浩特市",
+        "CN-1501"
+      ],
+      "latitude": 40.8106,
+      "longitude": 111.6522
+    },
+    {
+      "value": "CN-150200",
+      "label": "包头",
+      "label[en]": "Baotou",
+      "country": "CN",
+      "keywords": [
+        "包头",
+        "Baotou",
+        "bt",
+        "包头市",
+        "CN-1502"
+      ],
+      "latitude": 40.6516,
+      "longitude": 109.8439
+    },
+    {
+      "value": "CN-150300",
+      "label": "乌海",
+      "label[en]": "Wuhai",
+      "country": "CN",
+      "keywords": [
+        "乌海",
+        "Wuhai",
+        "wh",
+        "乌海市",
+        "CN-1503"
+      ],
+      "latitude": 39.6844,
+      "longitude": 106.8158
+    },
+    {
+      "value": "CN-150400",
+      "label": "赤峰",
+      "label[en]": "Chifeng",
+      "country": "CN",
+      "keywords": [
+        "赤峰",
+        "Chifeng",
+        "cf",
+        "赤峰市",
+        "CN-1504"
+      ],
+      "latitude": 42.2683,
+      "longitude": 118.9636
+    },
+    {
+      "value": "CN-150500",
+      "label": "通辽",
+      "label[en]": "Tongliao",
+      "country": "CN",
+      "keywords": [
+        "通辽",
+        "Tongliao",
+        "tl",
+        "通辽市",
+        "CN-1505"
+      ],
+      "latitude": 43.6125,
+      "longitude": 122.2653
+    },
+    {
+      "value": "CN-150600",
+      "label": "鄂尔多斯",
+      "label[en]": "Ordos",
+      "country": "CN",
+      "keywords": [
+        "鄂尔多斯",
+        "Ordos",
+        "eerduosi",
+        "eeds",
+        "鄂尔多斯市",
+        "CN-1506"
+      ],
+      "latitude": 39.6086,
+      "longitude": 109.7816
+    },
+    {
+      "value": "CN-150700",
+      "label": "呼伦贝尔",
+      "label[en]": "Hulunbuir",
+      "country": "CN",
+      "keywords": [
+        "呼伦贝尔",
+        "Hulunbuir",
+        "hulunbeier",
+        "hlbe",
+        "呼伦贝尔市",
+        "CN-1507"
+      ],
+      "latitude": 49.2114,
+      "longitude": 119.7558
+    },
+    {
+      "value": "CN-150800",
+      "label": "巴彦淖尔",
+      "label[en]": "Bayannur",
+      "country": "CN",
+      "keywords": [
+        "巴彦淖尔",
+        "Bayannur",
+        "bayannaoer",
+        "byne",
+        "巴彦淖尔市",
+        "CN-1508"
+      ],
+      "latitude": 40.7414,
+      "longitude": 107.386
+    },
+    {
+      "value": "CN-150900",
+      "label": "乌兰察布",
+      "label[en]": "Ulanqab",
+      "country": "CN",
+      "keywords": [
+        "乌兰察布",
+        "Ulanqab",
+        "wulanchabu",
+        "wlcb",
+        "乌兰察布市",
+        "CN-1509"
+      ],
+      "latitude": 40.993,
+      "longitude": 113.133
+    },
+    {
+      "value": "CN-152200",
+      "label": "兴安",
+      "label[en]": "Hinggan",
+      "country": "CN",
+      "keywords": [
+        "兴安",
+        "Hinggan",
+        "xingan",
+        "xa",
+        "兴安盟",
+        "CN-1522"
+      ],
+      "latitude": 46.0833,
+      "longitude": 122.0833
+    },
+    {
+      "value": "CN-152500",
+      "label": "锡林郭勒",
+      "label[en]": "Xilingol",
+      "country": "CN",
+      "keywords": [
+        "锡林郭勒",
+        "Xilingol",
+        "xilinguolei",
+        "xlgl",
+        "锡林郭勒盟",
+        "CN-1525"
+      ],
+      "latitude": 43.9389,
+      "longitude": 116.0702
+    },
+    {
+      "value": "CN-152900",
+      "label": "阿拉善",
+      "label[en]": "Alxa",
+      "country": "CN",
+      "keywords": [
+        "阿拉善",
+        "Alxa",
+        "alashan",
+        "als",
+        "阿拉善盟",
+        "CN-1529"
+      ],
+      "latitude": 38.8386,
+      "longitude": 105.6686
+    },
+    {
+      "value": "CN-210100",
+      "label": "沈阳",
+      "label[en]": "Shenyang",
+      "country": "CN",
+      "keywords": [
+        "沈阳",
+        "Shenyang",
+        "sy",
+        "沈阳市",
+        "CN-2101"
+      ],
+      "latitude": 41.7922,
+      "longitude": 123.4328
+    },
+    {
+      "value": "CN-210200",
+      "label": "大连",
+      "label[en]": "Dalian",
+      "country": "CN",
+      "keywords": [
+        "大连",
+        "Dalian",
+        "dl",
+        "大连市",
+        "CN-2102"
+      ],
+      "latitude": 38.9122,
+      "longitude": 121.6022
+    },
+    {
+      "value": "CN-210300",
+      "label": "鞍山",
+      "label[en]": "Anshan",
+      "country": "CN",
+      "keywords": [
+        "鞍山",
+        "Anshan",
+        "as",
+        "鞍山市",
+        "CN-2103"
+      ],
+      "latitude": 41.1236,
+      "longitude": 122.99
+    },
+    {
+      "value": "CN-210400",
+      "label": "抚顺",
+      "label[en]": "Fushun",
+      "country": "CN",
+      "keywords": [
+        "抚顺",
+        "Fushun",
+        "fs",
+        "抚顺市",
+        "CN-2104"
+      ],
+      "latitude": 41.8867,
+      "longitude": 123.9436
+    },
+    {
+      "value": "CN-210500",
+      "label": "本溪",
+      "label[en]": "Benxi",
+      "country": "CN",
+      "keywords": [
+        "本溪",
+        "Benxi",
+        "bx",
+        "本溪市",
+        "CN-2105"
+      ],
+      "latitude": 41.2886,
+      "longitude": 123.765
+    },
+    {
+      "value": "CN-210600",
+      "label": "丹东",
+      "label[en]": "Dandong",
+      "country": "CN",
+      "keywords": [
+        "丹东",
+        "Dandong",
+        "dd",
+        "丹东市",
+        "CN-2106"
+      ],
+      "latitude": 40.1292,
+      "longitude": 124.3947
+    },
+    {
+      "value": "CN-210700",
+      "label": "锦州",
+      "label[en]": "Jinzhou",
+      "country": "CN",
+      "keywords": [
+        "锦州",
+        "Jinzhou",
+        "jz",
+        "锦州市",
+        "CN-2107"
+      ],
+      "latitude": 41.1078,
+      "longitude": 121.1417
+    },
+    {
+      "value": "CN-210800",
+      "label": "营口",
+      "label[en]": "Yingkou",
+      "country": "CN",
+      "keywords": [
+        "营口",
+        "Yingkou",
+        "yk",
+        "营口市",
+        "CN-2108"
+      ],
+      "latitude": 40.6647,
+      "longitude": 122.2318
+    },
+    {
+      "value": "CN-210900",
+      "label": "阜新",
+      "label[en]": "Fuxin",
+      "country": "CN",
+      "keywords": [
+        "阜新",
+        "Fuxin",
+        "fx",
+        "阜新市",
+        "CN-2109"
+      ],
+      "latitude": 42.0156,
+      "longitude": 121.6589
+    },
+    {
+      "value": "CN-211000",
+      "label": "辽阳",
+      "label[en]": "Liaoyang",
+      "country": "CN",
+      "keywords": [
+        "辽阳",
+        "Liaoyang",
+        "ly",
+        "辽阳市",
+        "CN-2110"
+      ],
+      "latitude": 41.2719,
+      "longitude": 123.1731
+    },
+    {
+      "value": "CN-211100",
+      "label": "盘锦",
+      "label[en]": "Panjin",
+      "country": "CN",
+      "keywords": [
+        "盘锦",
+        "Panjin",
+        "pj",
+        "盘锦市",
+        "CN-2111"
+      ],
+      "latitude": 41.121,
+      "longitude": 122.0739
+    },
+    {
+      "value": "CN-211200",
+      "label": "铁岭",
+      "label[en]": "Tieling",
+      "country": "CN",
+      "keywords": [
+        "铁岭",
+        "Tieling",
+        "tl",
+        "铁岭市",
+        "CN-2112"
+      ],
+      "latitude": 42.2931,
+      "longitude": 123.8414
+    },
+    {
+      "value": "CN-211300",
+      "label": "朝阳",
+      "label[en]": "Chaoyang",
+      "country": "CN",
+      "keywords": [
+        "朝阳",
+        "Chaoyang",
+        "cy",
+        "朝阳市",
+        "CN-2113"
+      ],
+      "latitude": 41.5703,
+      "longitude": 120.4586
+    },
+    {
+      "value": "CN-211400",
+      "label": "葫芦岛",
+      "label[en]": "Huludao",
+      "country": "CN",
+      "keywords": [
+        "葫芦岛",
+        "Huludao",
+        "hld",
+        "葫芦岛市",
+        "CN-2114"
+      ],
+      "latitude": 40.7524,
+      "longitude": 120.8355
+    },
+    {
+      "value": "CN-220100",
+      "label": "长春",
+      "label[en]": "Changchun",
+      "country": "CN",
+      "keywords": [
+        "长春",
+        "Changchun",
+        "cc",
+        "长春市",
+        "CN-2201"
+      ],
+      "latitude": 43.88,
+      "longitude": 125.3228
+    },
+    {
+      "value": "CN-220200",
+      "label": "吉林",
+      "label[en]": "Jilin",
+      "country": "CN",
+      "keywords": [
+        "吉林",
+        "Jilin",
+        "jl",
+        "吉林市",
+        "CN-2202"
+      ],
+      "latitude": 43.8465,
+      "longitude": 126.5608
+    },
+    {
+      "value": "CN-220300",
+      "label": "四平",
+      "label[en]": "Siping",
+      "country": "CN",
+      "keywords": [
+        "四平",
+        "Siping",
+        "sp",
+        "四平市",
+        "CN-2203"
+      ],
+      "latitude": 43.1614,
+      "longitude": 124.3778
+    },
+    {
+      "value": "CN-220400",
+      "label": "辽源",
+      "label[en]": "Liaoyuan",
+      "country": "CN",
+      "keywords": [
+        "辽源",
+        "Liaoyuan",
+        "ly",
+        "辽源市",
+        "CN-2204"
+      ],
+      "latitude": 42.8854,
+      "longitude": 125.1367
+    },
+    {
+      "value": "CN-220500",
+      "label": "通化",
+      "label[en]": "Tonghua",
+      "country": "CN",
+      "keywords": [
+        "通化",
+        "Tonghua",
+        "th",
+        "通化市",
+        "CN-2205"
+      ],
+      "latitude": 41.7197,
+      "longitude": 125.9264
+    },
+    {
+      "value": "CN-220600",
+      "label": "白山",
+      "label[en]": "Baishan",
+      "country": "CN",
+      "keywords": [
+        "白山",
+        "Baishan",
+        "bs",
+        "白山市",
+        "CN-2206"
+      ],
+      "latitude": 41.9385,
+      "longitude": 126.4197
+    },
+    {
+      "value": "CN-220700",
+      "label": "松原",
+      "label[en]": "Songyuan",
+      "country": "CN",
+      "keywords": [
+        "松原",
+        "Songyuan",
+        "sy",
+        "松原市",
+        "CN-2207"
+      ],
+      "latitude": 45.129,
+      "longitude": 124.8277
+    },
+    {
+      "value": "CN-220800",
+      "label": "白城",
+      "label[en]": "Baicheng",
+      "country": "CN",
+      "keywords": [
+        "白城",
+        "Baicheng",
+        "bc",
+        "白城市",
+        "CN-2208"
+      ],
+      "latitude": 45.6175,
+      "longitude": 122.833
+    },
+    {
+      "value": "CN-222400",
+      "label": "延边",
+      "label[en]": "Yanbian",
+      "country": "CN",
+      "keywords": [
+        "延边",
+        "Yanbian",
+        "yb",
+        "延边朝鲜族自治州",
+        "CN-2224"
+      ],
+      "latitude": 42.8882,
+      "longitude": 129.5024
+    },
+    {
+      "value": "CN-230100",
+      "label": "哈尔滨",
+      "label[en]": "Harbin",
+      "country": "CN",
+      "keywords": [
+        "哈尔滨",
+        "Harbin",
+        "haerbin",
+        "heb",
+        "哈尔滨市",
+        "CN-2301"
+      ],
+      "latitude": 45.75,
+      "longitude": 126.65
+    },
+    {
+      "value": "CN-230200",
+      "label": "齐齐哈尔",
+      "label[en]": "Qiqihar",
+      "country": "CN",
+      "keywords": [
+        "齐齐哈尔",
+        "Qiqihar",
+        "qiqihaer",
+        "qqhe",
+        "齐齐哈尔市",
+        "CN-2302"
+      ],
+      "latitude": 47.3392,
+      "longitude": 123.9615
+    },
+    {
+      "value": "CN-230300",
+      "label": "鸡西",
+      "label[en]": "Jixi",
+      "country": "CN",
+      "keywords": [
+        "鸡西",
+        "Jixi",
+        "jx",
+        "鸡西市",
+        "CN-2303"
+      ],
+      "latitude": 45.2932,
+      "longitude": 130.9622
+    },
+    {
+      "value": "CN-230400",
+      "label": "鹤岗",
+      "label[en]": "Hegang",
+      "country": "CN",
+      "keywords": [
+        "鹤岗",
+        "Hegang",
+        "hg",
+        "鹤岗市",
+        "CN-2304"
+      ],
+      "latitude": 47.3473,
+      "longitude": 130.2903
+    },
+    {
+      "value": "CN-230500",
+      "label": "双鸭山",
+      "label[en]": "Shuangyashan",
+      "country": "CN",
+      "keywords": [
+        "双鸭山",
+        "Shuangyashan",
+        "sys",
+        "双鸭山市",
+        "CN-2305"
+      ],
+      "latitude": 46.6769,
+      "longitude": 131.1327
+    },
+    {
+      "value": "CN-230600",
+      "label": "大庆",
+      "label[en]": "Daqing",
+      "country": "CN",
+      "keywords": [
+        "大庆",
+        "Daqing",
+        "dq",
+        "大庆市",
+        "CN-2306"
+      ],
+      "latitude": 46.5833,
+      "longitude": 125.0
+    },
+    {
+      "value": "CN-230700",
+      "label": "伊春",
+      "label[en]": "Yichun",
+      "country": "CN",
+      "keywords": [
+        "伊春",
+        "Yichun",
+        "yc",
+        "伊春市",
+        "CN-2307"
+      ],
+      "latitude": 47.7214,
+      "longitude": 128.8753
+    },
+    {
+      "value": "CN-230800",
+      "label": "佳木斯",
+      "label[en]": "Jiamusi",
+      "country": "CN",
+      "keywords": [
+        "佳木斯",
+        "Jiamusi",
+        "jms",
+        "佳木斯市",
+        "CN-2308"
+      ],
+      "latitude": 46.7971,
+      "longitude": 130.3112
+    },
+    {
+      "value": "CN-230900",
+      "label": "七台河",
+      "label[en]": "Qitaihe",
+      "country": "CN",
+      "keywords": [
+        "七台河",
+        "Qitaihe",
+        "qth",
+        "七台河市",
+        "CN-2309"
+      ],
+      "latitude": 45.768,
+      "longitude": 130.9953
+    },
+    {
+      "value": "CN-231000",
+      "label": "牡丹江",
+      "label[en]": "Mudanjiang",
+      "country": "CN",
+      "keywords": [
+        "牡丹江",
+        "Mudanjiang",
+        "mdj",
+        "牡丹江市",
+        "CN-2310"
+      ],
+      "latitude": 44.548,
+      "longitude": 129.6259
+    },
+    {
+      "value": "CN-231100",
+      "label": "黑河",
+      "label[en]": "Heihe",
+      "country": "CN",
+      "keywords": [
+        "黑河",
+        "Heihe",
+        "hh",
+        "黑河市",
+        "CN-2311"
+      ],
+      "latitude": 50.2441,
+      "longitude": 127.4902
+    },
+    {
+      "value": "CN-231200",
+      "label": "绥化",
+      "label[en]": "Suihua",
+      "country": "CN",
+      "keywords": [
+        "绥化",
+        "Suihua",
+        "sh",
+        "绥化市",
+        "CN-2312"
+      ],
+      "latitude": 46.6481,
+      "longitude": 126.9666
+    },
+    {
+      "value": "CN-232700",
+      "label": "大兴安岭",
+      "label[en]": "Da Hinggan Ling",
+      "country": "CN",
+      "keywords": [
+        "大兴安岭",
+        "Da Hinggan Ling",
+        "daxinganling",
+        "dxal",
+        "dahingganling",
+        "大兴安岭地区",
+        "CN-2327"
+      ],
+      "latitude": 50.4084,
+      "longitude": 124.1206
+    },
+    {
+      "value": "CN-310000",
+      "label": "上海",
+      "label[en]": "Shanghai",
+      "country": "CN",
+      "keywords": [
+        "上海",
+        "Shanghai",
+        "sh",
+        "上海市"
+      ],
+      "latitude": 31.2304,
+      "longitude": 121.4737
+    },
+    {
+      "value": "CN-320100",
+      "label": "南京",
+      "label[en]": "Nanjing",
+      "country": "CN",
+      "keywords": [
+        "南京",
+        "Nanjing",
+        "nj",
+        "南京市",
+        "CN-3201"
+      ],
+      "latitude": 32.0617,
+      "longitude": 118.7778
+    },
+    {
+      "value": "CN-320200",
+      "label": "无锡",
+      "label[en]": "Wuxi",
+      "country": "CN",
+      "keywords": [
+        "无锡",
+        "Wuxi",
+        "wx",
+        "无锡市",
+        "CN-3202"
+      ],
+      "latitude": 31.5689,
+      "longitude": 120.2886
+    },
+    {
+      "value": "CN-320300",
+      "label": "徐州",
+      "label[en]": "Xuzhou",
+      "country": "CN",
+      "keywords": [
+        "徐州",
+        "Xuzhou",
+        "xz",
+        "徐州市",
+        "CN-3203"
+      ],
+      "latitude": 34.2044,
+      "longitude": 117.2839
+    },
+    {
+      "value": "CN-320400",
+      "label": "常州",
+      "label[en]": "Changzhou",
+      "country": "CN",
+      "keywords": [
+        "常州",
+        "Changzhou",
+        "cz",
+        "常州市",
+        "CN-3204"
+      ],
+      "latitude": 31.7736,
+      "longitude": 119.954
+    },
+    {
+      "value": "CN-320500",
+      "label": "苏州",
+      "label[en]": "Suzhou",
+      "country": "CN",
+      "keywords": [
+        "苏州",
+        "Suzhou",
+        "sz",
+        "苏州市",
+        "CN-3205"
+      ],
+      "latitude": 31.3041,
+      "longitude": 120.5954
+    },
+    {
+      "value": "CN-320600",
+      "label": "南通",
+      "label[en]": "Nantong",
+      "country": "CN",
+      "keywords": [
+        "南通",
+        "Nantong",
+        "nt",
+        "南通市",
+        "CN-3206"
+      ],
+      "latitude": 32.0303,
+      "longitude": 120.8747
+    },
+    {
+      "value": "CN-320700",
+      "label": "连云港",
+      "label[en]": "Lianyungang",
+      "country": "CN",
+      "keywords": [
+        "连云港",
+        "Lianyungang",
+        "lyg",
+        "连云港市",
+        "CN-3207"
+      ],
+      "latitude": 34.5984,
+      "longitude": 119.2156
+    },
+    {
+      "value": "CN-320800",
+      "label": "淮安",
+      "label[en]": "Huaian",
+      "country": "CN",
+      "keywords": [
+        "淮安",
+        "Huaian",
+        "ha",
+        "淮安市",
+        "CN-3208"
+      ],
+      "latitude": 33.5886,
+      "longitude": 119.0192
+    },
+    {
+      "value": "CN-320900",
+      "label": "盐城",
+      "label[en]": "Yancheng",
+      "country": "CN",
+      "keywords": [
+        "盐城",
+        "Yancheng",
+        "yc",
+        "盐城市",
+        "CN-3209"
+      ],
+      "latitude": 33.3575,
+      "longitude": 120.1573
+    },
+    {
+      "value": "CN-321000",
+      "label": "扬州",
+      "label[en]": "Yangzhou",
+      "country": "CN",
+      "keywords": [
+        "扬州",
+        "Yangzhou",
+        "yz",
+        "扬州市",
+        "CN-3210"
+      ],
+      "latitude": 32.3972,
+      "longitude": 119.4358
+    },
+    {
+      "value": "CN-321100",
+      "label": "镇江",
+      "label[en]": "Zhenjiang",
+      "country": "CN",
+      "keywords": [
+        "镇江",
+        "Zhenjiang",
+        "zj",
+        "镇江市",
+        "CN-3211"
+      ],
+      "latitude": 32.2109,
+      "longitude": 119.4551
+    },
+    {
+      "value": "CN-321200",
+      "label": "泰州",
+      "label[en]": "Taizhou",
+      "country": "CN",
+      "keywords": [
+        "泰州",
+        "Taizhou",
+        "tz",
+        "泰州市",
+        "CN-3212"
+      ],
+      "latitude": 32.4907,
+      "longitude": 119.9081
+    },
+    {
+      "value": "CN-321300",
+      "label": "宿迁",
+      "label[en]": "Suqian",
+      "country": "CN",
+      "keywords": [
+        "宿迁",
+        "Suqian",
+        "sq",
+        "宿迁市",
+        "CN-3213"
+      ],
+      "latitude": 33.9492,
+      "longitude": 118.2958
+    },
+    {
+      "value": "CN-330100",
+      "label": "杭州",
+      "label[en]": "Hangzhou",
+      "country": "CN",
+      "keywords": [
+        "杭州",
+        "Hangzhou",
+        "hz",
+        "杭州市",
+        "CN-3301"
+      ],
+      "latitude": 30.2936,
+      "longitude": 120.1614
+    },
+    {
+      "value": "CN-330200",
+      "label": "宁波",
+      "label[en]": "Ningbo",
+      "country": "CN",
+      "keywords": [
+        "宁波",
+        "Ningbo",
+        "nb",
+        "宁波市",
+        "CN-3302"
+      ],
+      "latitude": 29.8782,
+      "longitude": 121.5494
+    },
+    {
+      "value": "CN-330300",
+      "label": "温州",
+      "label[en]": "Wenzhou",
+      "country": "CN",
+      "keywords": [
+        "温州",
+        "Wenzhou",
+        "wz",
+        "温州市",
+        "CN-3303"
+      ],
+      "latitude": 27.9994,
+      "longitude": 120.6668
+    },
+    {
+      "value": "CN-330400",
+      "label": "嘉兴",
+      "label[en]": "Jiaxing",
+      "country": "CN",
+      "keywords": [
+        "嘉兴",
+        "Jiaxing",
+        "jx",
+        "嘉兴市",
+        "CN-3304"
+      ],
+      "latitude": 30.7522,
+      "longitude": 120.75
+    },
+    {
+      "value": "CN-330500",
+      "label": "湖州",
+      "label[en]": "Huzhou",
+      "country": "CN",
+      "keywords": [
+        "湖州",
+        "Huzhou",
+        "hz",
+        "湖州市",
+        "CN-3305"
+      ],
+      "latitude": 30.8703,
+      "longitude": 120.0933
+    },
+    {
+      "value": "CN-330600",
+      "label": "绍兴",
+      "label[en]": "Shaoxing",
+      "country": "CN",
+      "keywords": [
+        "绍兴",
+        "Shaoxing",
+        "sx",
+        "绍兴市",
+        "CN-3306"
+      ],
+      "latitude": 30.0024,
+      "longitude": 120.5786
+    },
+    {
+      "value": "CN-330700",
+      "label": "金华",
+      "label[en]": "Jinhua",
+      "country": "CN",
+      "keywords": [
+        "金华",
+        "Jinhua",
+        "jh",
+        "金华市",
+        "CN-3307"
+      ],
+      "latitude": 29.1068,
+      "longitude": 119.6442
+    },
+    {
+      "value": "CN-330800",
+      "label": "衢州",
+      "label[en]": "Quzhou",
+      "country": "CN",
+      "keywords": [
+        "衢州",
+        "Quzhou",
+        "qz",
+        "衢州市",
+        "CN-3308"
+      ],
+      "latitude": 28.9594,
+      "longitude": 118.8686
+    },
+    {
+      "value": "CN-330900",
+      "label": "舟山",
+      "label[en]": "Zhoushan",
+      "country": "CN",
+      "keywords": [
+        "舟山",
+        "Zhoushan",
+        "zs",
+        "舟山市",
+        "CN-3309"
+      ],
+      "latitude": 29.9887,
+      "longitude": 122.2049
+    },
+    {
+      "value": "CN-331000",
+      "label": "台州",
+      "label[en]": "Taizhou",
+      "country": "CN",
+      "keywords": [
+        "台州",
+        "Taizhou",
+        "tz",
+        "台州市",
+        "CN-3310"
+      ],
+      "latitude": 28.6627,
+      "longitude": 121.4331
+    },
+    {
+      "value": "CN-331100",
+      "label": "丽水",
+      "label[en]": "Lishui",
+      "country": "CN",
+      "keywords": [
+        "丽水",
+        "Lishui",
+        "ls",
+        "丽水市",
+        "CN-3311"
+      ],
+      "latitude": 28.4604,
+      "longitude": 119.9103
+    },
+    {
+      "value": "CN-340100",
+      "label": "合肥",
+      "label[en]": "Hefei",
+      "country": "CN",
+      "keywords": [
+        "合肥",
+        "Hefei",
+        "hf",
+        "合肥市",
+        "CN-3401"
+      ],
+      "latitude": 31.8639,
+      "longitude": 117.2808
+    },
+    {
+      "value": "CN-340200",
+      "label": "芜湖",
+      "label[en]": "Wuhu",
+      "country": "CN",
+      "keywords": [
+        "芜湖",
+        "Wuhu",
+        "wh",
+        "芜湖市",
+        "CN-3402"
+      ],
+      "latitude": 31.3526,
+      "longitude": 118.4295
+    },
+    {
+      "value": "CN-340300",
+      "label": "蚌埠",
+      "label[en]": "Bengbu",
+      "country": "CN",
+      "keywords": [
+        "蚌埠",
+        "Bengbu",
+        "bb",
+        "蚌埠市",
+        "CN-3403"
+      ],
+      "latitude": 32.9408,
+      "longitude": 117.3608
+    },
+    {
+      "value": "CN-340400",
+      "label": "淮南",
+      "label[en]": "Huainan",
+      "country": "CN",
+      "keywords": [
+        "淮南",
+        "Huainan",
+        "hn",
+        "淮南市",
+        "CN-3404"
+      ],
+      "latitude": 32.6264,
+      "longitude": 116.9969
+    },
+    {
+      "value": "CN-340500",
+      "label": "马鞍山",
+      "label[en]": "Maanshan",
+      "country": "CN",
+      "keywords": [
+        "马鞍山",
+        "Maanshan",
+        "mas",
+        "马鞍山市",
+        "CN-3405"
+      ],
+      "latitude": 31.6858,
+      "longitude": 118.5101
+    },
+    {
+      "value": "CN-340600",
+      "label": "淮北",
+      "label[en]": "Huaibei",
+      "country": "CN",
+      "keywords": [
+        "淮北",
+        "Huaibei",
+        "hb",
+        "淮北市",
+        "CN-3406"
+      ],
+      "latitude": 33.9744,
+      "longitude": 116.7917
+    },
+    {
+      "value": "CN-340700",
+      "label": "铜陵",
+      "label[en]": "Tongling",
+      "country": "CN",
+      "keywords": [
+        "铜陵",
+        "Tongling",
+        "tl",
+        "铜陵市",
+        "CN-3407"
+      ],
+      "latitude": 30.95,
+      "longitude": 117.7833
+    },
+    {
+      "value": "CN-340800",
+      "label": "安庆",
+      "label[en]": "Anqing",
+      "country": "CN",
+      "keywords": [
+        "安庆",
+        "Anqing",
+        "aq",
+        "安庆市",
+        "CN-3408"
+      ],
+      "latitude": 30.5136,
+      "longitude": 117.0472
+    },
+    {
+      "value": "CN-341000",
+      "label": "黄山",
+      "label[en]": "Huangshan",
+      "country": "CN",
+      "keywords": [
+        "黄山",
+        "Huangshan",
+        "hs",
+        "黄山市",
+        "CN-3410"
+      ],
+      "latitude": 29.7114,
+      "longitude": 118.3125
+    },
+    {
+      "value": "CN-341100",
+      "label": "滁州",
+      "label[en]": "Chuzhou",
+      "country": "CN",
+      "keywords": [
+        "滁州",
+        "Chuzhou",
+        "cz",
+        "滁州市",
+        "CN-3411"
+      ],
+      "latitude": 32.3219,
+      "longitude": 118.2978
+    },
+    {
+      "value": "CN-341200",
+      "label": "阜阳",
+      "label[en]": "Fuyang",
+      "country": "CN",
+      "keywords": [
+        "阜阳",
+        "Fuyang",
+        "fy",
+        "阜阳市",
+        "CN-3412"
+      ],
+      "latitude": 32.9,
+      "longitude": 115.8167
+    },
+    {
+      "value": "CN-341300",
+      "label": "宿州",
+      "label[en]": "Suzhou",
+      "country": "CN",
+      "keywords": [
+        "宿州",
+        "Suzhou",
+        "sz",
+        "宿州市",
+        "CN-3413"
+      ],
+      "latitude": 33.6361,
+      "longitude": 116.9789
+    },
+    {
+      "value": "CN-341500",
+      "label": "六安",
+      "label[en]": "Luan",
+      "country": "CN",
+      "keywords": [
+        "六安",
+        "Luan",
+        "la",
+        "六安市",
+        "CN-3415"
+      ],
+      "latitude": 31.7356,
+      "longitude": 116.5169
+    },
+    {
+      "value": "CN-341600",
+      "label": "亳州",
+      "label[en]": "Bozhou",
+      "country": "CN",
+      "keywords": [
+        "亳州",
+        "Bozhou",
+        "bz",
+        "亳州市",
+        "CN-3416"
+      ],
+      "latitude": 33.8772,
+      "longitude": 115.7703
+    },
+    {
+      "value": "CN-341700",
+      "label": "池州",
+      "label[en]": "Chizhou",
+      "country": "CN",
+      "keywords": [
+        "池州",
+        "Chizhou",
+        "cz",
+        "池州市",
+        "CN-3417"
+      ],
+      "latitude": 30.6613,
+      "longitude": 117.4778
+    },
+    {
+      "value": "CN-341800",
+      "label": "宣城",
+      "label[en]": "Xuancheng",
+      "country": "CN",
+      "keywords": [
+        "宣城",
+        "Xuancheng",
+        "xc",
+        "宣城市",
+        "CN-3418"
+      ],
+      "latitude": 30.9525,
+      "longitude": 118.7553
+    },
+    {
+      "value": "CN-350100",
+      "label": "福州",
+      "label[en]": "Fuzhou",
+      "country": "CN",
+      "keywords": [
+        "福州",
+        "Fuzhou",
+        "fz",
+        "福州市",
+        "CN-3501"
+      ],
+      "latitude": 26.0614,
+      "longitude": 119.3061
+    },
+    {
+      "value": "CN-350200",
+      "label": "厦门",
+      "label[en]": "Xiamen",
+      "country": "CN",
+      "keywords": [
+        "厦门",
+        "Xiamen",
+        "xm",
+        "厦门市",
+        "CN-3502"
+      ],
+      "latitude": 24.4798,
+      "longitude": 118.0894
+    },
+    {
+      "value": "CN-350300",
+      "label": "莆田",
+      "label[en]": "Putian",
+      "country": "CN",
+      "keywords": [
+        "莆田",
+        "Putian",
+        "pt",
+        "莆田市",
+        "CN-3503"
+      ],
+      "latitude": 25.4394,
+      "longitude": 119.0103
+    },
+    {
+      "value": "CN-350400",
+      "label": "三明",
+      "label[en]": "Sanming",
+      "country": "CN",
+      "keywords": [
+        "三明",
+        "Sanming",
+        "sm",
+        "三明市",
+        "CN-3504"
+      ],
+      "latitude": 26.2486,
+      "longitude": 117.6186
+    },
+    {
+      "value": "CN-350500",
+      "label": "泉州",
+      "label[en]": "Quanzhou",
+      "country": "CN",
+      "keywords": [
+        "泉州",
+        "Quanzhou",
+        "qz",
+        "泉州市",
+        "CN-3505"
+      ],
+      "latitude": 24.9139,
+      "longitude": 118.5858
+    },
+    {
+      "value": "CN-350600",
+      "label": "漳州",
+      "label[en]": "Zhangzhou",
+      "country": "CN",
+      "keywords": [
+        "漳州",
+        "Zhangzhou",
+        "zz",
+        "漳州市",
+        "CN-3506"
+      ],
+      "latitude": 24.5133,
+      "longitude": 117.6556
+    },
+    {
+      "value": "CN-350700",
+      "label": "南平",
+      "label[en]": "Nanping",
+      "country": "CN",
+      "keywords": [
+        "南平",
+        "Nanping",
+        "np",
+        "南平市",
+        "CN-3507"
+      ],
+      "latitude": 26.645,
+      "longitude": 118.1736
+    },
+    {
+      "value": "CN-350800",
+      "label": "龙岩",
+      "label[en]": "Longyan",
+      "country": "CN",
+      "keywords": [
+        "龙岩",
+        "Longyan",
+        "ly",
+        "龙岩市",
+        "CN-3508"
+      ],
+      "latitude": 25.0749,
+      "longitude": 117.0178
+    },
+    {
+      "value": "CN-350900",
+      "label": "宁德",
+      "label[en]": "Ningde",
+      "country": "CN",
+      "keywords": [
+        "宁德",
+        "Ningde",
+        "nd",
+        "宁德市",
+        "CN-3509"
+      ],
+      "latitude": 26.6617,
+      "longitude": 119.5228
+    },
+    {
+      "value": "CN-360100",
+      "label": "南昌",
+      "label[en]": "Nanchang",
+      "country": "CN",
+      "keywords": [
+        "南昌",
+        "Nanchang",
+        "nc",
+        "南昌市",
+        "CN-3601"
+      ],
+      "latitude": 28.684,
+      "longitude": 115.8531
+    },
+    {
+      "value": "CN-360200",
+      "label": "景德镇",
+      "label[en]": "Jingdezhen",
+      "country": "CN",
+      "keywords": [
+        "景德镇",
+        "Jingdezhen",
+        "jdz",
+        "景德镇市",
+        "CN-3602"
+      ],
+      "latitude": 29.2947,
+      "longitude": 117.2079
+    },
+    {
+      "value": "CN-360300",
+      "label": "萍乡",
+      "label[en]": "Pingxiang",
+      "country": "CN",
+      "keywords": [
+        "萍乡",
+        "Pingxiang",
+        "px",
+        "萍乡市",
+        "CN-3603"
+      ],
+      "latitude": 27.6167,
+      "longitude": 113.8535
+    },
+    {
+      "value": "CN-360400",
+      "label": "九江",
+      "label[en]": "Jiujiang",
+      "country": "CN",
+      "keywords": [
+        "九江",
+        "Jiujiang",
+        "jj",
+        "九江市",
+        "CN-3604"
+      ],
+      "latitude": 29.7048,
+      "longitude": 116.0021
+    },
+    {
+      "value": "CN-360500",
+      "label": "新余",
+      "label[en]": "Xinyu",
+      "country": "CN",
+      "keywords": [
+        "新余",
+        "Xinyu",
+        "xy",
+        "新余市",
+        "CN-3605"
+      ],
+      "latitude": 27.8043,
+      "longitude": 114.9334
+    },
+    {
+      "value": "CN-360600",
+      "label": "鹰潭",
+      "label[en]": "Yingtan",
+      "country": "CN",
+      "keywords": [
+        "鹰潭",
+        "Yingtan",
+        "yt",
+        "鹰潭市",
+        "CN-3606"
+      ],
+      "latitude": 28.2333,
+      "longitude": 117.0
+    },
+    {
+      "value": "CN-360700",
+      "label": "赣州",
+      "label[en]": "Ganzhou",
+      "country": "CN",
+      "keywords": [
+        "赣州",
+        "Ganzhou",
+        "gz",
+        "赣州市",
+        "CN-3607"
+      ],
+      "latitude": 25.8466,
+      "longitude": 114.9326
+    },
+    {
+      "value": "CN-360800",
+      "label": "吉安",
+      "label[en]": "Jian",
+      "country": "CN",
+      "keywords": [
+        "吉安",
+        "Jian",
+        "ja",
+        "吉安市",
+        "CN-3608"
+      ],
+      "latitude": 27.1172,
+      "longitude": 114.9793
+    },
+    {
+      "value": "CN-360900",
+      "label": "宜春",
+      "label[en]": "Yichun",
+      "country": "CN",
+      "keywords": [
+        "宜春",
+        "Yichun",
+        "yc",
+        "宜春市",
+        "CN-3609"
+      ],
+      "latitude": 27.8333,
+      "longitude": 114.4
+    },
+    {
+      "value": "CN-361000",
+      "label": "抚州",
+      "label[en]": "Fuzhou",
+      "country": "CN",
+      "keywords": [
+        "抚州",
+        "Fuzhou",
+        "fz",
+        "抚州市",
+        "CN-3610"
+      ],
+      "latitude": 27.96,
+      "longitude": 116.3333
+    },
+    {
+      "value": "CN-361100",
+      "label": "上饶",
+      "label[en]": "Shangrao",
+      "country": "CN",
+      "keywords": [
+        "上饶",
+        "Shangrao",
+        "sr",
+        "上饶市",
+        "CN-3611"
+      ],
+      "latitude": 28.4518,
+      "longitude": 117.9429
+    },
+    {
+      "value": "CN-370100",
+      "label": "济南",
+      "label[en]": "Jinan",
+      "country": "CN",
+      "keywords": [
+        "济南",
+        "Jinan",
+        "jn",
+        "济南市",
+        "CN-3701"
+      ],
+      "latitude": 36.6683,
+      "longitude": 116.9972
+    },
+    {
+      "value": "CN-370200",
+      "label": "青岛",
+      "label[en]": "Qingdao",
+      "country": "CN",
+      "keywords": [
+        "青岛",
+        "Qingdao",
+        "qd",
+        "青岛市",
+        "CN-3702"
+      ],
+      "latitude": 36.0649,
+      "longitude": 120.3804
+    },
+    {
+      "value": "CN-370300",
+      "label": "淄博",
+      "label[en]": "Zibo",
+      "country": "CN",
+      "keywords": [
+        "淄博",
+        "Zibo",
+        "zb",
+        "淄博市",
+        "CN-3703"
+      ],
+      "latitude": 36.7906,
+      "longitude": 118.0633
+    },
+    {
+      "value": "CN-370400",
+      "label": "枣庄",
+      "label[en]": "Zaozhuang",
+      "country": "CN",
+      "keywords": [
+        "枣庄",
+        "Zaozhuang",
+        "zz",
+        "枣庄市",
+        "CN-3704"
+      ],
+      "latitude": 34.8647,
+      "longitude": 117.5542
+    },
+    {
+      "value": "CN-370500",
+      "label": "东营",
+      "label[en]": "Dongying",
+      "country": "CN",
+      "keywords": [
+        "东营",
+        "Dongying",
+        "dy",
+        "东营市",
+        "CN-3705"
+      ],
+      "latitude": 37.4627,
+      "longitude": 118.4917
+    },
+    {
+      "value": "CN-370600",
+      "label": "烟台",
+      "label[en]": "Yantai",
+      "country": "CN",
+      "keywords": [
+        "烟台",
+        "Yantai",
+        "yt",
+        "烟台市",
+        "CN-3706"
+      ],
+      "latitude": 37.4765,
+      "longitude": 121.4408
+    },
+    {
+      "value": "CN-370700",
+      "label": "潍坊",
+      "label[en]": "Weifang",
+      "country": "CN",
+      "keywords": [
+        "潍坊",
+        "Weifang",
+        "wf",
+        "潍坊市",
+        "CN-3707"
+      ],
+      "latitude": 36.71,
+      "longitude": 119.1019
+    },
+    {
+      "value": "CN-370800",
+      "label": "济宁",
+      "label[en]": "Jining",
+      "country": "CN",
+      "keywords": [
+        "济宁",
+        "Jining",
+        "jn",
+        "济宁市",
+        "CN-3708"
+      ],
+      "latitude": 35.405,
+      "longitude": 116.5814
+    },
+    {
+      "value": "CN-370900",
+      "label": "泰安",
+      "label[en]": "Taian",
+      "country": "CN",
+      "keywords": [
+        "泰安",
+        "Taian",
+        "ta",
+        "泰安市",
+        "CN-3709"
+      ],
+      "latitude": 36.1853,
+      "longitude": 117.12
+    },
+    {
+      "value": "CN-371000",
+      "label": "威海",
+      "label[en]": "Weihai",
+      "country": "CN",
+      "keywords": [
+        "威海",
+        "Weihai",
+        "wh",
+        "威海市",
+        "CN-3710"
+      ],
+      "latitude": 37.5091,
+      "longitude": 122.1136
+    },
+    {
+      "value": "CN-371100",
+      "label": "日照",
+      "label[en]": "Rizhao",
+      "country": "CN",
+      "keywords": [
+        "日照",
+        "Rizhao",
+        "rz",
+        "日照市",
+        "CN-3711"
+      ],
+      "latitude": 35.4141,
+      "longitude": 119.5291
+    },
+    {
+      "value": "CN-371300",
+      "label": "临沂",
+      "label[en]": "Linyi",
+      "country": "CN",
+      "keywords": [
+        "临沂",
+        "Linyi",
+        "ly",
+        "临沂市",
+        "CN-3713"
+      ],
+      "latitude": 35.0631,
+      "longitude": 118.3428
+    },
+    {
+      "value": "CN-371400",
+      "label": "德州",
+      "label[en]": "Dezhou",
+      "country": "CN",
+      "keywords": [
+        "德州",
+        "Dezhou",
+        "dz",
+        "德州市",
+        "CN-3714"
+      ],
+      "latitude": 37.4466,
+      "longitude": 116.3671
+    },
+    {
+      "value": "CN-371500",
+      "label": "聊城",
+      "label[en]": "Liaocheng",
+      "country": "CN",
+      "keywords": [
+        "聊城",
+        "Liaocheng",
+        "lc",
+        "聊城市",
+        "CN-3715"
+      ],
+      "latitude": 36.4506,
+      "longitude": 116.0025
+    },
+    {
+      "value": "CN-371600",
+      "label": "滨州",
+      "label[en]": "Binzhou",
+      "country": "CN",
+      "keywords": [
+        "滨州",
+        "Binzhou",
+        "bz",
+        "滨州市",
+        "CN-3716"
+      ],
+      "latitude": 37.3667,
+      "longitude": 118.0167
+    },
+    {
+      "value": "CN-371700",
+      "label": "菏泽",
+      "label[en]": "Heze",
+      "country": "CN",
+      "keywords": [
+        "菏泽",
+        "Heze",
+        "hz",
+        "菏泽市",
+        "CN-3717"
+      ],
+      "latitude": 35.2393,
+      "longitude": 115.4736
+    },
+    {
+      "value": "CN-410100",
+      "label": "郑州",
+      "label[en]": "Zhengzhou",
+      "country": "CN",
+      "keywords": [
+        "郑州",
+        "Zhengzhou",
+        "zz",
+        "郑州市",
+        "CN-4101"
+      ],
+      "latitude": 34.7578,
+      "longitude": 113.6486
+    },
+    {
+      "value": "CN-410200",
+      "label": "开封",
+      "label[en]": "Kaifeng",
+      "country": "CN",
+      "keywords": [
+        "开封",
+        "Kaifeng",
+        "kf",
+        "开封市",
+        "CN-4102"
+      ],
+      "latitude": 34.7986,
+      "longitude": 114.3074
+    },
+    {
+      "value": "CN-410300",
+      "label": "洛阳",
+      "label[en]": "Luoyang",
+      "country": "CN",
+      "keywords": [
+        "洛阳",
+        "Luoyang",
+        "ly",
+        "洛阳市",
+        "CN-4103"
+      ],
+      "latitude": 34.6735,
+      "longitude": 112.4368
+    },
+    {
+      "value": "CN-410400",
+      "label": "平顶山",
+      "label[en]": "Pingdingshan",
+      "country": "CN",
+      "keywords": [
+        "平顶山",
+        "Pingdingshan",
+        "pds",
+        "平顶山市",
+        "CN-4104"
+      ],
+      "latitude": 33.7309,
+      "longitude": 113.3155
+    },
+    {
+      "value": "CN-410500",
+      "label": "安阳",
+      "label[en]": "Anyang",
+      "country": "CN",
+      "keywords": [
+        "安阳",
+        "Anyang",
+        "ay",
+        "安阳市",
+        "CN-4105"
+      ],
+      "latitude": 36.096,
+      "longitude": 114.3828
+    },
+    {
+      "value": "CN-410600",
+      "label": "鹤壁",
+      "label[en]": "Hebi",
+      "country": "CN",
+      "keywords": [
+        "鹤壁",
+        "Hebi",
+        "hb",
+        "鹤壁市",
+        "CN-4106"
+      ],
+      "latitude": 35.7323,
+      "longitude": 114.2862
+    },
+    {
+      "value": "CN-410700",
+      "label": "新乡",
+      "label[en]": "Xinxiang",
+      "country": "CN",
+      "keywords": [
+        "新乡",
+        "Xinxiang",
+        "xx",
+        "新乡市",
+        "CN-4107"
+      ],
+      "latitude": 35.1903,
+      "longitude": 113.8015
+    },
+    {
+      "value": "CN-410800",
+      "label": "焦作",
+      "label[en]": "Jiaozuo",
+      "country": "CN",
+      "keywords": [
+        "焦作",
+        "Jiaozuo",
+        "jz",
+        "焦作市",
+        "CN-4108"
+      ],
+      "latitude": 35.2392,
+      "longitude": 113.2391
+    },
+    {
+      "value": "CN-410900",
+      "label": "濮阳",
+      "label[en]": "Puyang",
+      "country": "CN",
+      "keywords": [
+        "濮阳",
+        "Puyang",
+        "py",
+        "濮阳市",
+        "CN-4109"
+      ],
+      "latitude": 35.7564,
+      "longitude": 115.0436
+    },
+    {
+      "value": "CN-411000",
+      "label": "许昌",
+      "label[en]": "Xuchang",
+      "country": "CN",
+      "keywords": [
+        "许昌",
+        "Xuchang",
+        "xc",
+        "许昌市",
+        "CN-4110"
+      ],
+      "latitude": 34.0319,
+      "longitude": 113.863
+    },
+    {
+      "value": "CN-411100",
+      "label": "漯河",
+      "label[en]": "Luohe",
+      "country": "CN",
+      "keywords": [
+        "漯河",
+        "Luohe",
+        "lh",
+        "漯河市",
+        "CN-4111"
+      ],
+      "latitude": 33.5742,
+      "longitude": 114.0326
+    },
+    {
+      "value": "CN-411200",
+      "label": "三门峡",
+      "label[en]": "Sanmenxia",
+      "country": "CN",
+      "keywords": [
+        "三门峡",
+        "Sanmenxia",
+        "smx",
+        "三门峡市",
+        "CN-4112"
+      ],
+      "latitude": 34.7733,
+      "longitude": 111.2001
+    },
+    {
+      "value": "CN-411300",
+      "label": "南阳",
+      "label[en]": "Nanyang",
+      "country": "CN",
+      "keywords": [
+        "南阳",
+        "Nanyang",
+        "ny",
+        "南阳市",
+        "CN-4113"
+      ],
+      "latitude": 33.0052,
+      "longitude": 112.5466
+    },
+    {
+      "value": "CN-411400",
+      "label": "商丘",
+      "label[en]": "Shangqiu",
+      "country": "CN",
+      "keywords": [
+        "商丘",
+        "Shangqiu",
+        "sq",
+        "商丘市",
+        "CN-4114"
+      ],
+      "latitude": 34.4143,
+      "longitude": 115.6561
+    },
+    {
+      "value": "CN-411500",
+      "label": "信阳",
+      "label[en]": "Xinyang",
+      "country": "CN",
+      "keywords": [
+        "信阳",
+        "Xinyang",
+        "xy",
+        "信阳市",
+        "CN-4115"
+      ],
+      "latitude": 32.147,
+      "longitude": 114.0913
+    },
+    {
+      "value": "CN-411600",
+      "label": "周口",
+      "label[en]": "Zhoukou",
+      "country": "CN",
+      "keywords": [
+        "周口",
+        "Zhoukou",
+        "zk",
+        "周口市",
+        "CN-4116"
+      ],
+      "latitude": 33.6147,
+      "longitude": 114.6499
+    },
+    {
+      "value": "CN-411700",
+      "label": "驻马店",
+      "label[en]": "Zhumadian",
+      "country": "CN",
+      "keywords": [
+        "驻马店",
+        "Zhumadian",
+        "zmd",
+        "驻马店市",
+        "CN-4117"
+      ],
+      "latitude": 32.9838,
+      "longitude": 114.0259
+    },
+    {
+      "value": "CN-420100",
+      "label": "武汉",
+      "label[en]": "Wuhan",
+      "country": "CN",
+      "keywords": [
+        "武汉",
+        "Wuhan",
+        "wh",
+        "武汉市",
+        "CN-4201"
+      ],
+      "latitude": 30.5833,
+      "longitude": 114.2667
+    },
+    {
+      "value": "CN-420200",
+      "label": "黄石",
+      "label[en]": "Huangshi",
+      "country": "CN",
+      "keywords": [
+        "黄石",
+        "Huangshi",
+        "hs",
+        "黄石市",
+        "CN-4202"
+      ],
+      "latitude": 30.2471,
+      "longitude": 115.0481
+    },
+    {
+      "value": "CN-420300",
+      "label": "十堰",
+      "label[en]": "Shiyan",
+      "country": "CN",
+      "keywords": [
+        "十堰",
+        "Shiyan",
+        "sy",
+        "十堰市",
+        "CN-4203"
+      ],
+      "latitude": 32.6475,
+      "longitude": 110.7781
+    },
+    {
+      "value": "CN-420500",
+      "label": "宜昌",
+      "label[en]": "Yichang",
+      "country": "CN",
+      "keywords": [
+        "宜昌",
+        "Yichang",
+        "yc",
+        "宜昌市",
+        "CN-4205"
+      ],
+      "latitude": 30.7144,
+      "longitude": 111.2847
+    },
+    {
+      "value": "CN-420600",
+      "label": "襄阳",
+      "label[en]": "Xiangyang",
+      "country": "CN",
+      "keywords": [
+        "襄阳",
+        "Xiangyang",
+        "xy",
+        "襄阳市",
+        "CN-4206"
+      ],
+      "latitude": 32.0422,
+      "longitude": 112.1448
+    },
+    {
+      "value": "CN-420700",
+      "label": "鄂州",
+      "label[en]": "Ezhou",
+      "country": "CN",
+      "keywords": [
+        "鄂州",
+        "Ezhou",
+        "ez",
+        "鄂州市",
+        "CN-4207"
+      ],
+      "latitude": 30.45,
+      "longitude": 114.8
+    },
+    {
+      "value": "CN-420800",
+      "label": "荆门",
+      "label[en]": "Jingmen",
+      "country": "CN",
+      "keywords": [
+        "荆门",
+        "Jingmen",
+        "jm",
+        "荆门市",
+        "CN-4208"
+      ],
+      "latitude": 31.0336,
+      "longitude": 112.2047
+    },
+    {
+      "value": "CN-420900",
+      "label": "孝感",
+      "label[en]": "Xiaogan",
+      "country": "CN",
+      "keywords": [
+        "孝感",
+        "Xiaogan",
+        "xg",
+        "孝感市",
+        "CN-4209"
+      ],
+      "latitude": 30.9269,
+      "longitude": 113.9222
+    },
+    {
+      "value": "CN-421000",
+      "label": "荆州",
+      "label[en]": "Jingzhou",
+      "country": "CN",
+      "keywords": [
+        "荆州",
+        "Jingzhou",
+        "jz",
+        "荆州市",
+        "CN-4210"
+      ],
+      "latitude": 30.3503,
+      "longitude": 112.1903
+    },
+    {
+      "value": "CN-421100",
+      "label": "黄冈",
+      "label[en]": "Huanggang",
+      "country": "CN",
+      "keywords": [
+        "黄冈",
+        "Huanggang",
+        "hg",
+        "黄冈市",
+        "CN-4211"
+      ],
+      "latitude": 30.4537,
+      "longitude": 114.8723
+    },
+    {
+      "value": "CN-421200",
+      "label": "咸宁",
+      "label[en]": "Xianning",
+      "country": "CN",
+      "keywords": [
+        "咸宁",
+        "Xianning",
+        "xn",
+        "咸宁市",
+        "CN-4212"
+      ],
+      "latitude": 29.8435,
+      "longitude": 114.322
+    },
+    {
+      "value": "CN-421300",
+      "label": "随州",
+      "label[en]": "Suizhou",
+      "country": "CN",
+      "keywords": [
+        "随州",
+        "Suizhou",
+        "sz",
+        "随州市",
+        "CN-4213"
+      ],
+      "latitude": 31.7111,
+      "longitude": 113.3631
+    },
+    {
+      "value": "CN-422800",
+      "label": "恩施",
+      "label[en]": "Enshi",
+      "country": "CN",
+      "keywords": [
+        "恩施",
+        "Enshi",
+        "es",
+        "恩施土家族苗族自治州",
+        "CN-4228"
+      ],
+      "latitude": 30.3,
+      "longitude": 109.4833
+    },
+    {
+      "value": "CN-430100",
+      "label": "长沙",
+      "label[en]": "Changsha",
+      "country": "CN",
+      "keywords": [
+        "长沙",
+        "Changsha",
+        "cs",
+        "长沙市",
+        "CN-4301"
+      ],
+      "latitude": 28.1987,
+      "longitude": 112.9709
+    },
+    {
+      "value": "CN-430200",
+      "label": "株洲",
+      "label[en]": "Zhuzhou",
+      "country": "CN",
+      "keywords": [
+        "株洲",
+        "Zhuzhou",
+        "zz",
+        "株洲市",
+        "CN-4302"
+      ],
+      "latitude": 27.8333,
+      "longitude": 113.15
+    },
+    {
+      "value": "CN-430300",
+      "label": "湘潭",
+      "label[en]": "Xiangtan",
+      "country": "CN",
+      "keywords": [
+        "湘潭",
+        "Xiangtan",
+        "xt",
+        "湘潭市",
+        "CN-4303"
+      ],
+      "latitude": 27.85,
+      "longitude": 112.9
+    },
+    {
+      "value": "CN-430400",
+      "label": "衡阳",
+      "label[en]": "Hengyang",
+      "country": "CN",
+      "keywords": [
+        "衡阳",
+        "Hengyang",
+        "hy",
+        "衡阳市",
+        "CN-4304"
+      ],
+      "latitude": 26.8895,
+      "longitude": 112.6189
+    },
+    {
+      "value": "CN-430500",
+      "label": "邵阳",
+      "label[en]": "Shaoyang",
+      "country": "CN",
+      "keywords": [
+        "邵阳",
+        "Shaoyang",
+        "sy",
+        "邵阳市",
+        "CN-4305"
+      ],
+      "latitude": 27.2382,
+      "longitude": 111.4621
+    },
+    {
+      "value": "CN-430600",
+      "label": "岳阳",
+      "label[en]": "Yueyang",
+      "country": "CN",
+      "keywords": [
+        "岳阳",
+        "Yueyang",
+        "yy",
+        "岳阳市",
+        "CN-4306"
+      ],
+      "latitude": 29.3745,
+      "longitude": 113.0948
+    },
+    {
+      "value": "CN-430700",
+      "label": "常德",
+      "label[en]": "Changde",
+      "country": "CN",
+      "keywords": [
+        "常德",
+        "Changde",
+        "cd",
+        "常德市",
+        "CN-4307"
+      ],
+      "latitude": 29.0321,
+      "longitude": 111.6984
+    },
+    {
+      "value": "CN-430800",
+      "label": "张家界",
+      "label[en]": "Zhangjiajie",
+      "country": "CN",
+      "keywords": [
+        "张家界",
+        "Zhangjiajie",
+        "zjj",
+        "张家界市",
+        "CN-4308"
+      ],
+      "latitude": 29.1294,
+      "longitude": 110.4783
+    },
+    {
+      "value": "CN-430900",
+      "label": "益阳",
+      "label[en]": "Yiyang",
+      "country": "CN",
+      "keywords": [
+        "益阳",
+        "Yiyang",
+        "yy",
+        "益阳市",
+        "CN-4309"
+      ],
+      "latitude": 28.5694,
+      "longitude": 112.3473
+    },
+    {
+      "value": "CN-431000",
+      "label": "郴州",
+      "label[en]": "Chenzhou",
+      "country": "CN",
+      "keywords": [
+        "郴州",
+        "Chenzhou",
+        "cz",
+        "郴州市",
+        "CN-4310"
+      ],
+      "latitude": 25.8,
+      "longitude": 113.0333
+    },
+    {
+      "value": "CN-431100",
+      "label": "永州",
+      "label[en]": "Yongzhou",
+      "country": "CN",
+      "keywords": [
+        "永州",
+        "Yongzhou",
+        "yz",
+        "永州市",
+        "CN-4311"
+      ],
+      "latitude": 26.4239,
+      "longitude": 111.6131
+    },
+    {
+      "value": "CN-431200",
+      "label": "怀化",
+      "label[en]": "Huaihua",
+      "country": "CN",
+      "keywords": [
+        "怀化",
+        "Huaihua",
+        "hh",
+        "怀化市",
+        "CN-4312"
+      ],
+      "latitude": 27.5634,
+      "longitude": 110.004
+    },
+    {
+      "value": "CN-431300",
+      "label": "娄底",
+      "label[en]": "Loudi",
+      "country": "CN",
+      "keywords": [
+        "娄底",
+        "Loudi",
+        "ld",
+        "娄底市",
+        "CN-4313"
+      ],
+      "latitude": 27.7344,
+      "longitude": 111.9944
+    },
+    {
+      "value": "CN-433100",
+      "label": "湘西",
+      "label[en]": "Xiangxi",
+      "country": "CN",
+      "keywords": [
+        "湘西",
+        "Xiangxi",
+        "xx",
+        "湘西土家族苗族自治州",
+        "CN-4331"
+      ],
+      "latitude": 28.3193,
+      "longitude": 109.7335
+    },
+    {
+      "value": "CN-440100",
+      "label": "广州",
+      "label[en]": "Guangzhou",
+      "country": "CN",
+      "keywords": [
+        "广州",
+        "Guangzhou",
+        "gz",
+        "广州市",
+        "CN-4401"
+      ],
+      "latitude": 23.1167,
+      "longitude": 113.25
+    },
+    {
+      "value": "CN-440200",
+      "label": "韶关",
+      "label[en]": "Shaoguan",
+      "country": "CN",
+      "keywords": [
+        "韶关",
+        "Shaoguan",
+        "sg",
+        "韶关市",
+        "CN-4402"
+      ],
+      "latitude": 24.8,
+      "longitude": 113.5833
+    },
+    {
+      "value": "CN-440300",
+      "label": "深圳",
+      "label[en]": "Shenzhen",
+      "country": "CN",
+      "keywords": [
+        "深圳",
+        "Shenzhen",
+        "sz",
+        "深圳市",
+        "CN-4403"
+      ],
+      "latitude": 22.5455,
+      "longitude": 114.0683
+    },
+    {
+      "value": "CN-440400",
+      "label": "珠海",
+      "label[en]": "Zhuhai",
+      "country": "CN",
+      "keywords": [
+        "珠海",
+        "Zhuhai",
+        "zh",
+        "珠海市",
+        "CN-4404"
+      ],
+      "latitude": 22.2769,
+      "longitude": 113.5678
+    },
+    {
+      "value": "CN-440500",
+      "label": "汕头",
+      "label[en]": "Shantou",
+      "country": "CN",
+      "keywords": [
+        "汕头",
+        "Shantou",
+        "st",
+        "汕头市",
+        "CN-4405"
+      ],
+      "latitude": 23.3549,
+      "longitude": 116.6788
+    },
+    {
+      "value": "CN-440600",
+      "label": "佛山",
+      "label[en]": "Fushan",
+      "country": "CN",
+      "keywords": [
+        "佛山",
+        "Fushan",
+        "fs",
+        "佛山市",
+        "CN-4406"
+      ],
+      "latitude": 23.0268,
+      "longitude": 113.1315
+    },
+    {
+      "value": "CN-440700",
+      "label": "江门",
+      "label[en]": "Jiangmen",
+      "country": "CN",
+      "keywords": [
+        "江门",
+        "Jiangmen",
+        "jm",
+        "江门市",
+        "CN-4407"
+      ],
+      "latitude": 22.5833,
+      "longitude": 113.0833
+    },
+    {
+      "value": "CN-440800",
+      "label": "湛江",
+      "label[en]": "Zhanjiang",
+      "country": "CN",
+      "keywords": [
+        "湛江",
+        "Zhanjiang",
+        "zj",
+        "湛江市",
+        "CN-4408"
+      ],
+      "latitude": 21.2339,
+      "longitude": 110.3875
+    },
+    {
+      "value": "CN-440900",
+      "label": "茂名",
+      "label[en]": "Maoming",
+      "country": "CN",
+      "keywords": [
+        "茂名",
+        "Maoming",
+        "mm",
+        "茂名市",
+        "CN-4409"
+      ],
+      "latitude": 21.6663,
+      "longitude": 110.9136
+    },
+    {
+      "value": "CN-441200",
+      "label": "肇庆",
+      "label[en]": "Zhaoqing",
+      "country": "CN",
+      "keywords": [
+        "肇庆",
+        "Zhaoqing",
+        "zq",
+        "肇庆市",
+        "CN-4412"
+      ],
+      "latitude": 23.0489,
+      "longitude": 112.4609
+    },
+    {
+      "value": "CN-441300",
+      "label": "惠州",
+      "label[en]": "Huizhou",
+      "country": "CN",
+      "keywords": [
+        "惠州",
+        "Huizhou",
+        "hz",
+        "惠州市",
+        "CN-4413"
+      ],
+      "latitude": 23.1115,
+      "longitude": 114.4152
+    },
+    {
+      "value": "CN-441400",
+      "label": "梅州",
+      "label[en]": "Meizhou",
+      "country": "CN",
+      "keywords": [
+        "梅州",
+        "Meizhou",
+        "mz",
+        "梅州市",
+        "CN-4414"
+      ],
+      "latitude": 24.2886,
+      "longitude": 116.1177
+    },
+    {
+      "value": "CN-441500",
+      "label": "汕尾",
+      "label[en]": "Shanwei",
+      "country": "CN",
+      "keywords": [
+        "汕尾",
+        "Shanwei",
+        "sw",
+        "汕尾市",
+        "CN-4415"
+      ],
+      "latitude": 22.782,
+      "longitude": 115.3475
+    },
+    {
+      "value": "CN-441600",
+      "label": "河源",
+      "label[en]": "Heyuan",
+      "country": "CN",
+      "keywords": [
+        "河源",
+        "Heyuan",
+        "hy",
+        "河源市",
+        "CN-4416"
+      ],
+      "latitude": 23.7333,
+      "longitude": 114.6833
+    },
+    {
+      "value": "CN-441700",
+      "label": "阳江",
+      "label[en]": "Yangjiang",
+      "country": "CN",
+      "keywords": [
+        "阳江",
+        "Yangjiang",
+        "yj",
+        "阳江市",
+        "CN-4417"
+      ],
+      "latitude": 21.8556,
+      "longitude": 111.9627
+    },
+    {
+      "value": "CN-441800",
+      "label": "清远",
+      "label[en]": "Qingyuan",
+      "country": "CN",
+      "keywords": [
+        "清远",
+        "Qingyuan",
+        "qy",
+        "清远市",
+        "CN-4418"
+      ],
+      "latitude": 23.7,
+      "longitude": 113.0333
+    },
+    {
+      "value": "CN-441900",
+      "label": "东莞",
+      "label[en]": "Dongguan",
+      "country": "CN",
+      "keywords": [
+        "东莞",
+        "Dongguan",
+        "dg",
+        "东莞市",
+        "CN-4419"
+      ],
+      "latitude": 23.018,
+      "longitude": 113.7487
+    },
+    {
+      "value": "CN-442000",
+      "label": "中山",
+      "label[en]": "Zhongshan",
+      "country": "CN",
+      "keywords": [
+        "中山",
+        "Zhongshan",
+        "zs",
+        "中山市",
+        "CN-4420"
+      ],
+      "latitude": 22.5231,
+      "longitude": 113.3791
+    },
+    {
+      "value": "CN-445100",
+      "label": "潮州",
+      "label[en]": "Chaozhou",
+      "country": "CN",
+      "keywords": [
+        "潮州",
+        "Chaozhou",
+        "cz",
+        "潮州市",
+        "CN-4451"
+      ],
+      "latitude": 23.654,
+      "longitude": 116.6226
+    },
+    {
+      "value": "CN-445200",
+      "label": "揭阳",
+      "label[en]": "Jieyang",
+      "country": "CN",
+      "keywords": [
+        "揭阳",
+        "Jieyang",
+        "jy",
+        "揭阳市",
+        "CN-4452"
+      ],
+      "latitude": 23.5418,
+      "longitude": 116.3658
+    },
+    {
+      "value": "CN-445300",
+      "label": "云浮",
+      "label[en]": "Yunfu",
+      "country": "CN",
+      "keywords": [
+        "云浮",
+        "Yunfu",
+        "yf",
+        "云浮市",
+        "CN-4453"
+      ],
+      "latitude": 22.9279,
+      "longitude": 112.0381
+    },
+    {
+      "value": "CN-450100",
+      "label": "南宁",
+      "label[en]": "Nanning",
+      "country": "CN",
+      "keywords": [
+        "南宁",
+        "Nanning",
+        "nn",
+        "南宁市",
+        "CN-4501"
+      ],
+      "latitude": 22.8167,
+      "longitude": 108.3167
+    },
+    {
+      "value": "CN-450200",
+      "label": "柳州",
+      "label[en]": "Liuzhou",
+      "country": "CN",
+      "keywords": [
+        "柳州",
+        "Liuzhou",
+        "lz",
+        "柳州市",
+        "CN-4502"
+      ],
+      "latitude": 24.324,
+      "longitude": 109.407
+    },
+    {
+      "value": "CN-450300",
+      "label": "桂林",
+      "label[en]": "Guilin",
+      "country": "CN",
+      "keywords": [
+        "桂林",
+        "Guilin",
+        "gl",
+        "桂林市",
+        "CN-4503"
+      ],
+      "latitude": 25.2802,
+      "longitude": 110.2964
+    },
+    {
+      "value": "CN-450400",
+      "label": "梧州",
+      "label[en]": "Wuzhou",
+      "country": "CN",
+      "keywords": [
+        "梧州",
+        "Wuzhou",
+        "wz",
+        "梧州市",
+        "CN-4504"
+      ],
+      "latitude": 23.4805,
+      "longitude": 111.2885
+    },
+    {
+      "value": "CN-450500",
+      "label": "北海",
+      "label[en]": "Beihai",
+      "country": "CN",
+      "keywords": [
+        "北海",
+        "Beihai",
+        "bh",
+        "北海市",
+        "CN-4505"
+      ],
+      "latitude": 21.4835,
+      "longitude": 109.1155
+    },
+    {
+      "value": "CN-450600",
+      "label": "防城港",
+      "label[en]": "Fangchenggang",
+      "country": "CN",
+      "keywords": [
+        "防城港",
+        "Fangchenggang",
+        "fcg",
+        "防城港市",
+        "CN-4506"
+      ],
+      "latitude": 21.7694,
+      "longitude": 108.3566
+    },
+    {
+      "value": "CN-450700",
+      "label": "钦州",
+      "label[en]": "Qinzhou",
+      "country": "CN",
+      "keywords": [
+        "钦州",
+        "Qinzhou",
+        "qz",
+        "钦州市",
+        "CN-4507"
+      ],
+      "latitude": 21.9825,
+      "longitude": 108.6506
+    },
+    {
+      "value": "CN-450800",
+      "label": "贵港",
+      "label[en]": "Guigang",
+      "country": "CN",
+      "keywords": [
+        "贵港",
+        "Guigang",
+        "gg",
+        "贵港市",
+        "CN-4508"
+      ],
+      "latitude": 23.116,
+      "longitude": 109.5947
+    },
+    {
+      "value": "CN-450900",
+      "label": "玉林",
+      "label[en]": "Yulin",
+      "country": "CN",
+      "keywords": [
+        "玉林",
+        "Yulin",
+        "yl",
+        "玉林市",
+        "CN-4509"
+      ],
+      "latitude": 22.6305,
+      "longitude": 110.1469
+    },
+    {
+      "value": "CN-451000",
+      "label": "百色",
+      "label[en]": "Baise",
+      "country": "CN",
+      "keywords": [
+        "百色",
+        "Baise",
+        "bs",
+        "百色市",
+        "CN-4510"
+      ],
+      "latitude": 23.8901,
+      "longitude": 106.6268
+    },
+    {
+      "value": "CN-451100",
+      "label": "贺州",
+      "label[en]": "Hezhou",
+      "country": "CN",
+      "keywords": [
+        "贺州",
+        "Hezhou",
+        "hz",
+        "贺州市",
+        "CN-4511"
+      ],
+      "latitude": 24.4036,
+      "longitude": 111.5667
+    },
+    {
+      "value": "CN-451200",
+      "label": "河池",
+      "label[en]": "Hechi",
+      "country": "CN",
+      "keywords": [
+        "河池",
+        "Hechi",
+        "hc",
+        "河池市",
+        "CN-4512"
+      ],
+      "latitude": 24.6928,
+      "longitude": 108.0838
+    },
+    {
+      "value": "CN-451300",
+      "label": "来宾",
+      "label[en]": "Laibin",
+      "country": "CN",
+      "keywords": [
+        "来宾",
+        "Laibin",
+        "lb",
+        "来宾市",
+        "CN-4513"
+      ],
+      "latitude": 23.7474,
+      "longitude": 109.2222
+    },
+    {
+      "value": "CN-451400",
+      "label": "崇左",
+      "label[en]": "Chongzuo",
+      "country": "CN",
+      "keywords": [
+        "崇左",
+        "Chongzuo",
+        "cz",
+        "崇左市",
+        "CN-4514"
+      ],
+      "latitude": 22.3816,
+      "longitude": 107.3683
+    },
+    {
+      "value": "CN-460100",
+      "label": "海口",
+      "label[en]": "Haikou",
+      "country": "CN",
+      "keywords": [
+        "海口",
+        "Haikou",
+        "hk",
+        "海口市",
+        "CN-4601"
+      ],
+      "latitude": 20.0342,
+      "longitude": 110.3465
+    },
+    {
+      "value": "CN-460200",
+      "label": "三亚",
+      "label[en]": "Sanya",
+      "country": "CN",
+      "keywords": [
+        "三亚",
+        "Sanya",
+        "sy",
+        "三亚市",
+        "CN-4602"
+      ],
+      "latitude": 18.2543,
+      "longitude": 109.5095
+    },
+    {
+      "value": "CN-460300",
+      "label": "三沙",
+      "label[en]": "Sansha",
+      "country": "CN",
+      "keywords": [
+        "三沙",
+        "Sansha",
+        "ss",
+        "三沙市",
+        "CN-4603"
+      ],
+      "latitude": 16.831,
+      "longitude": 112.344
+    },
+    {
+      "value": "CN-460400",
+      "label": "儋州",
+      "label[en]": "Danzhou",
+      "country": "CN",
+      "keywords": [
+        "儋州",
+        "Danzhou",
+        "dz",
+        "儋州市",
+        "CN-4604"
+      ],
+      "latitude": 19.5213,
+      "longitude": 109.579
+    },
+    {
+      "value": "CN-500000",
+      "label": "重庆",
+      "label[en]": "Chongqing",
+      "country": "CN",
+      "keywords": [
+        "重庆",
+        "Chongqing",
+        "cq",
+        "重庆市"
+      ],
+      "latitude": 29.563,
+      "longitude": 106.5516
+    },
+    {
+      "value": "CN-510100",
+      "label": "成都",
+      "label[en]": "Chengdou",
+      "country": "CN",
+      "keywords": [
+        "成都",
+        "Chengdou",
+        "cd",
+        "成都市",
+        "CN-5101"
+      ],
+      "latitude": 30.6667,
+      "longitude": 104.0667
+    },
+    {
+      "value": "CN-510300",
+      "label": "自贡",
+      "label[en]": "Zigong",
+      "country": "CN",
+      "keywords": [
+        "自贡",
+        "Zigong",
+        "zg",
+        "自贡市",
+        "CN-5103"
+      ],
+      "latitude": 29.3416,
+      "longitude": 104.7769
+    },
+    {
+      "value": "CN-510400",
+      "label": "攀枝花",
+      "label[en]": "Panzhihua",
+      "country": "CN",
+      "keywords": [
+        "攀枝花",
+        "Panzhihua",
+        "pzh",
+        "攀枝花市",
+        "CN-5104"
+      ],
+      "latitude": 26.5851,
+      "longitude": 101.7128
+    },
+    {
+      "value": "CN-510500",
+      "label": "泸州",
+      "label[en]": "Luzhou",
+      "country": "CN",
+      "keywords": [
+        "泸州",
+        "Luzhou",
+        "lz",
+        "泸州市",
+        "CN-5105"
+      ],
+      "latitude": 28.8903,
+      "longitude": 105.4257
+    },
+    {
+      "value": "CN-510600",
+      "label": "德阳",
+      "label[en]": "Deyang",
+      "country": "CN",
+      "keywords": [
+        "德阳",
+        "Deyang",
+        "dy",
+        "德阳市",
+        "CN-5106"
+      ],
+      "latitude": 31.1302,
+      "longitude": 104.382
+    },
+    {
+      "value": "CN-510700",
+      "label": "绵阳",
+      "label[en]": "Mianyang",
+      "country": "CN",
+      "keywords": [
+        "绵阳",
+        "Mianyang",
+        "my",
+        "绵阳市",
+        "CN-5107"
+      ],
+      "latitude": 31.4678,
+      "longitude": 104.6817
+    },
+    {
+      "value": "CN-510800",
+      "label": "广元",
+      "label[en]": "Guangyuan",
+      "country": "CN",
+      "keywords": [
+        "广元",
+        "Guangyuan",
+        "gy",
+        "广元市",
+        "CN-5108"
+      ],
+      "latitude": 32.442,
+      "longitude": 105.823
+    },
+    {
+      "value": "CN-510900",
+      "label": "遂宁",
+      "label[en]": "Suining",
+      "country": "CN",
+      "keywords": [
+        "遂宁",
+        "Suining",
+        "sn",
+        "遂宁市",
+        "CN-5109"
+      ],
+      "latitude": 30.508,
+      "longitude": 105.5733
+    },
+    {
+      "value": "CN-511000",
+      "label": "内江",
+      "label[en]": "Neijiang",
+      "country": "CN",
+      "keywords": [
+        "内江",
+        "Neijiang",
+        "nj",
+        "内江市",
+        "CN-5110"
+      ],
+      "latitude": 29.5835,
+      "longitude": 105.0622
+    },
+    {
+      "value": "CN-511100",
+      "label": "乐山",
+      "label[en]": "Leshan",
+      "country": "CN",
+      "keywords": [
+        "乐山",
+        "Leshan",
+        "ls",
+        "乐山市",
+        "CN-5111"
+      ],
+      "latitude": 29.5623,
+      "longitude": 103.7639
+    },
+    {
+      "value": "CN-511300",
+      "label": "南充",
+      "label[en]": "Nanchong",
+      "country": "CN",
+      "keywords": [
+        "南充",
+        "Nanchong",
+        "nc",
+        "南充市",
+        "CN-5113"
+      ],
+      "latitude": 30.7951,
+      "longitude": 106.0847
+    },
+    {
+      "value": "CN-511400",
+      "label": "眉山",
+      "label[en]": "Meishan",
+      "country": "CN",
+      "keywords": [
+        "眉山",
+        "Meishan",
+        "ms",
+        "眉山市",
+        "CN-5114"
+      ],
+      "latitude": 30.0439,
+      "longitude": 103.837
+    },
+    {
+      "value": "CN-511500",
+      "label": "宜宾",
+      "label[en]": "Yibin",
+      "country": "CN",
+      "keywords": [
+        "宜宾",
+        "Yibin",
+        "yb",
+        "宜宾市",
+        "CN-5115"
+      ],
+      "latitude": 28.7593,
+      "longitude": 104.6399
+    },
+    {
+      "value": "CN-511600",
+      "label": "广安",
+      "label[en]": "Guangan",
+      "country": "CN",
+      "keywords": [
+        "广安",
+        "Guangan",
+        "ga",
+        "广安市",
+        "CN-5116"
+      ],
+      "latitude": 30.4741,
+      "longitude": 106.637
+    },
+    {
+      "value": "CN-511700",
+      "label": "达州",
+      "label[en]": "Dazhou",
+      "country": "CN",
+      "keywords": [
+        "达州",
+        "Dazhou",
+        "dz",
+        "达州市",
+        "CN-5117"
+      ],
+      "latitude": 31.2106,
+      "longitude": 107.4631
+    },
+    {
+      "value": "CN-511800",
+      "label": "雅安",
+      "label[en]": "Yaan",
+      "country": "CN",
+      "keywords": [
+        "雅安",
+        "Yaan",
+        "ya",
+        "雅安市",
+        "CN-5118"
+      ],
+      "latitude": 29.9852,
+      "longitude": 102.999
+    },
+    {
+      "value": "CN-511900",
+      "label": "巴中",
+      "label[en]": "Bazhong",
+      "country": "CN",
+      "keywords": [
+        "巴中",
+        "Bazhong",
+        "bz",
+        "巴中市",
+        "CN-5119"
+      ],
+      "latitude": 31.8694,
+      "longitude": 106.7443
+    },
+    {
+      "value": "CN-512000",
+      "label": "资阳",
+      "label[en]": "Ziyang",
+      "country": "CN",
+      "keywords": [
+        "资阳",
+        "Ziyang",
+        "zy",
+        "资阳市",
+        "CN-5120"
+      ],
+      "latitude": 30.1211,
+      "longitude": 104.6481
+    },
+    {
+      "value": "CN-513200",
+      "label": "阿坝",
+      "label[en]": "Ngawa",
+      "country": "CN",
+      "keywords": [
+        "阿坝",
+        "Ngawa",
+        "aba",
+        "ab",
+        "阿坝藏族羌族自治州",
+        "CN-5132"
+      ],
+      "latitude": 31.9006,
+      "longitude": 102.2209
+    },
+    {
+      "value": "CN-513300",
+      "label": "甘孜",
+      "label[en]": "Garzê",
+      "country": "CN",
+      "keywords": [
+        "甘孜",
+        "Garzê",
+        "ganzi",
+        "gz",
+        "garze",
+        "甘孜藏族自治州",
+        "CN-5133"
+      ],
+      "latitude": 30.0022,
+      "longitude": 101.9569
+    },
+    {
+      "value": "CN-513400",
+      "label": "凉山",
+      "label[en]": "Liangshan",
+      "country": "CN",
+      "keywords": [
+        "凉山",
+        "Liangshan",
+        "ls",
+        "凉山彝族自治州",
+        "CN-5134"
+      ],
+      "latitude": 27.8964,
+      "longitude": 102.2634
+    },
+    {
+      "value": "CN-520100",
+      "label": "贵阳",
+      "label[en]": "Guiyang",
+      "country": "CN",
+      "keywords": [
+        "贵阳",
+        "Guiyang",
+        "gy",
+        "贵阳市",
+        "CN-5201"
+      ],
+      "latitude": 26.5833,
+      "longitude": 106.7167
+    },
+    {
+      "value": "CN-520200",
+      "label": "六盘水",
+      "label[en]": "Liupanshui",
+      "country": "CN",
+      "keywords": [
+        "六盘水",
+        "Liupanshui",
+        "lps",
+        "六盘水市",
+        "CN-5202"
+      ],
+      "latitude": 26.5944,
+      "longitude": 104.8333
+    },
+    {
+      "value": "CN-520300",
+      "label": "遵义",
+      "label[en]": "Zunyi",
+      "country": "CN",
+      "keywords": [
+        "遵义",
+        "Zunyi",
+        "zy",
+        "遵义市",
+        "CN-5203"
+      ],
+      "latitude": 27.6867,
+      "longitude": 106.9072
+    },
+    {
+      "value": "CN-520400",
+      "label": "安顺",
+      "label[en]": "Anshun",
+      "country": "CN",
+      "keywords": [
+        "安顺",
+        "Anshun",
+        "as",
+        "安顺市",
+        "CN-5204"
+      ],
+      "latitude": 26.25,
+      "longitude": 105.9333
+    },
+    {
+      "value": "CN-520500",
+      "label": "毕节",
+      "label[en]": "Bijie",
+      "country": "CN",
+      "keywords": [
+        "毕节",
+        "Bijie",
+        "bj",
+        "毕节市",
+        "CN-5205"
+      ],
+      "latitude": 27.3019,
+      "longitude": 105.2863
+    },
+    {
+      "value": "CN-520600",
+      "label": "铜仁",
+      "label[en]": "Tongren",
+      "country": "CN",
+      "keywords": [
+        "铜仁",
+        "Tongren",
+        "tr",
+        "铜仁市",
+        "CN-5206"
+      ],
+      "latitude": 27.7172,
+      "longitude": 109.1853
+    },
+    {
+      "value": "CN-522300",
+      "label": "黔西南",
+      "label[en]": "Qianxinan",
+      "country": "CN",
+      "keywords": [
+        "黔西南",
+        "Qianxinan",
+        "qxn",
+        "黔西南布依族苗族自治州",
+        "CN-5223"
+      ],
+      "latitude": 25.0962,
+      "longitude": 104.9064
+    },
+    {
+      "value": "CN-522600",
+      "label": "黔东南",
+      "label[en]": "Qiandongnan",
+      "country": "CN",
+      "keywords": [
+        "黔东南",
+        "Qiandongnan",
+        "qdn",
+        "黔东南苗族侗族自治州",
+        "CN-5226"
+      ],
+      "latitude": 26.5858,
+      "longitude": 107.9797
+    },
+    {
+      "value": "CN-522700",
+      "label": "黔南",
+      "label[en]": "Qiannan",
+      "country": "CN",
+      "keywords": [
+        "黔南",
+        "Qiannan",
+        "qn",
+        "黔南布依族苗族自治州",
+        "CN-5227"
+      ],
+      "latitude": 26.2667,
+      "longitude": 107.5167
+    },
+    {
+      "value": "CN-530100",
+      "label": "昆明",
+      "label[en]": "Kunming",
+      "country": "CN",
+      "keywords": [
+        "昆明",
+        "Kunming",
+        "km",
+        "昆明市",
+        "CN-5301"
+      ],
+      "latitude": 25.0389,
+      "longitude": 102.7183
+    },
+    {
+      "value": "CN-530300",
+      "label": "曲靖",
+      "label[en]": "Qujing",
+      "country": "CN",
+      "keywords": [
+        "曲靖",
+        "Qujing",
+        "qj",
+        "曲靖市",
+        "CN-5303"
+      ],
+      "latitude": 25.4833,
+      "longitude": 103.7833
+    },
+    {
+      "value": "CN-530400",
+      "label": "玉溪",
+      "label[en]": "Yuxi",
+      "country": "CN",
+      "keywords": [
+        "玉溪",
+        "Yuxi",
+        "yx",
+        "玉溪市",
+        "CN-5304"
+      ],
+      "latitude": 24.355,
+      "longitude": 102.5422
+    },
+    {
+      "value": "CN-530500",
+      "label": "保山",
+      "label[en]": "Baoshan",
+      "country": "CN",
+      "keywords": [
+        "保山",
+        "Baoshan",
+        "bs",
+        "保山市",
+        "CN-5305"
+      ],
+      "latitude": 25.1163,
+      "longitude": 99.1637
+    },
+    {
+      "value": "CN-530600",
+      "label": "昭通",
+      "label[en]": "Zhaotong",
+      "country": "CN",
+      "keywords": [
+        "昭通",
+        "Zhaotong",
+        "zt",
+        "昭通市",
+        "CN-5306"
+      ],
+      "latitude": 27.3167,
+      "longitude": 103.7167
+    },
+    {
+      "value": "CN-530700",
+      "label": "丽江",
+      "label[en]": "Lijiang",
+      "country": "CN",
+      "keywords": [
+        "丽江",
+        "Lijiang",
+        "lj",
+        "丽江市",
+        "CN-5307"
+      ],
+      "latitude": 26.8688,
+      "longitude": 100.2207
+    },
+    {
+      "value": "CN-530800",
+      "label": "普洱",
+      "label[en]": "Pu'er",
+      "country": "CN",
+      "keywords": [
+        "普洱",
+        "Pu'er",
+        "puer",
+        "pe",
+        "普洱市",
+        "CN-5308"
+      ],
+      "latitude": 22.7773,
+      "longitude": 100.9662
+    },
+    {
+      "value": "CN-530900",
+      "label": "临沧",
+      "label[en]": "Lincang",
+      "country": "CN",
+      "keywords": [
+        "临沧",
+        "Lincang",
+        "lc",
+        "临沧市",
+        "CN-5309"
+      ],
+      "latitude": 23.8797,
+      "longitude": 100.0945
+    },
+    {
+      "value": "CN-532300",
+      "label": "楚雄",
+      "label[en]": "Chuxiong",
+      "country": "CN",
+      "keywords": [
+        "楚雄",
+        "Chuxiong",
+        "cx",
+        "楚雄彝族自治州",
+        "CN-5323"
+      ],
+      "latitude": 25.0364,
+      "longitude": 101.5456
+    },
+    {
+      "value": "CN-532500",
+      "label": "红河",
+      "label[en]": "Honghe",
+      "country": "CN",
+      "keywords": [
+        "红河",
+        "Honghe",
+        "hh",
+        "红河哈尼族彝族自治州",
+        "CN-5325"
+      ],
+      "latitude": 23.3678,
+      "longitude": 103.3821
+    },
+    {
+      "value": "CN-532600",
+      "label": "文山",
+      "label[en]": "Wenshan",
+      "country": "CN",
+      "keywords": [
+        "文山",
+        "Wenshan",
+        "ws",
+        "文山壮族苗族自治州",
+        "CN-5326"
+      ],
+      "latitude": 23.3631,
+      "longitude": 104.2505
+    },
+    {
+      "value": "CN-532800",
+      "label": "西双版纳",
+      "label[en]": "Xishuangbanna",
+      "country": "CN",
+      "keywords": [
+        "西双版纳",
+        "Xishuangbanna",
+        "xsbn",
+        "西双版纳傣族自治州",
+        "CN-5328"
+      ],
+      "latitude": 22.0148,
+      "longitude": 100.7984
+    },
+    {
+      "value": "CN-532900",
+      "label": "大理",
+      "label[en]": "Dali",
+      "country": "CN",
+      "keywords": [
+        "大理",
+        "Dali",
+        "dl",
+        "大理白族自治州",
+        "CN-5329"
+      ],
+      "latitude": 25.5847,
+      "longitude": 100.2123
+    },
+    {
+      "value": "CN-533100",
+      "label": "德宏",
+      "label[en]": "Dehong",
+      "country": "CN",
+      "keywords": [
+        "德宏",
+        "Dehong",
+        "dh",
+        "德宏傣族景颇族自治州",
+        "CN-5331"
+      ],
+      "latitude": 24.4337,
+      "longitude": 98.5881
+    },
+    {
+      "value": "CN-533300",
+      "label": "怒江",
+      "label[en]": "Nujiang",
+      "country": "CN",
+      "keywords": [
+        "怒江",
+        "Nujiang",
+        "nj",
+        "怒江傈僳族自治州",
+        "CN-5333"
+      ],
+      "latitude": 25.8232,
+      "longitude": 98.8585
+    },
+    {
+      "value": "CN-533400",
+      "label": "迪庆",
+      "label[en]": "Diqing",
+      "country": "CN",
+      "keywords": [
+        "迪庆",
+        "Diqing",
+        "dq",
+        "迪庆藏族自治州",
+        "CN-5334"
+      ],
+      "latitude": 27.8251,
+      "longitude": 99.7078
+    },
+    {
+      "value": "CN-540100",
+      "label": "拉萨",
+      "label[en]": "Lhasa",
+      "country": "CN",
+      "keywords": [
+        "拉萨",
+        "Lhasa",
+        "lasa",
+        "ls",
+        "拉萨市",
+        "CN-5401"
+      ],
+      "latitude": 29.65,
+      "longitude": 91.1
+    },
+    {
+      "value": "CN-540200",
+      "label": "日喀则",
+      "label[en]": "Shigatse",
+      "country": "CN",
+      "keywords": [
+        "日喀则",
+        "Shigatse",
+        "rikaze",
+        "rkz",
+        "日喀则市",
+        "CN-5402"
+      ],
+      "latitude": 29.25,
+      "longitude": 88.8833
+    },
+    {
+      "value": "CN-540300",
+      "label": "昌都",
+      "label[en]": "Qamdo",
+      "country": "CN",
+      "keywords": [
+        "昌都",
+        "Qamdo",
+        "changdou",
+        "cd",
+        "昌都市",
+        "CN-5403"
+      ],
+      "latitude": 31.1304,
+      "longitude": 97.1798
+    },
+    {
+      "value": "CN-540400",
+      "label": "林芝",
+      "label[en]": "Nyingchi",
+      "country": "CN",
+      "keywords": [
+        "林芝",
+        "Nyingchi",
+        "linzhi",
+        "lz",
+        "林芝市",
+        "CN-5404"
+      ],
+      "latitude": 29.6488,
+      "longitude": 94.3551
+    },
+    {
+      "value": "CN-540500",
+      "label": "山南",
+      "label[en]": "Shannan",
+      "country": "CN",
+      "keywords": [
+        "山南",
+        "Shannan",
+        "sn",
+        "山南市",
+        "CN-5405"
+      ],
+      "latitude": 29.243,
+      "longitude": 91.7724
+    },
+    {
+      "value": "CN-540600",
+      "label": "那曲",
+      "label[en]": "Nagqu",
+      "country": "CN",
+      "keywords": [
+        "那曲",
+        "Nagqu",
+        "naqu",
+        "nq",
+        "那曲市",
+        "CN-5406"
+      ],
+      "latitude": 31.4768,
+      "longitude": 92.0573
+    },
+    {
+      "value": "CN-542500",
+      "label": "阿里",
+      "label[en]": "Ngari",
+      "country": "CN",
+      "keywords": [
+        "阿里",
+        "Ngari",
+        "ali",
+        "al",
+        "阿里地区",
+        "CN-5425"
+      ],
+      "latitude": 32.5012,
+      "longitude": 80.0976
+    },
+    {
+      "value": "CN-610100",
+      "label": "西安",
+      "label[en]": "Xi'an",
+      "country": "CN",
+      "keywords": [
+        "西安",
+        "Xi'an",
+        "xian",
+        "xa",
+        "西安市",
+        "CN-6101"
+      ],
+      "latitude": 34.2583,
+      "longitude": 108.9286
+    },
+    {
+      "value": "CN-610200",
+      "label": "铜川",
+      "label[en]": "Tongchuan",
+      "country": "CN",
+      "keywords": [
+        "铜川",
+        "Tongchuan",
+        "tc",
+        "铜川市",
+        "CN-6102"
+      ],
+      "latitude": 34.8988,
+      "longitude": 108.9506
+    },
+    {
+      "value": "CN-610300",
+      "label": "宝鸡",
+      "label[en]": "Baoji",
+      "country": "CN",
+      "keywords": [
+        "宝鸡",
+        "Baoji",
+        "bj",
+        "宝鸡市",
+        "CN-6103"
+      ],
+      "latitude": 34.3678,
+      "longitude": 107.237
+    },
+    {
+      "value": "CN-610400",
+      "label": "咸阳",
+      "label[en]": "Xianyang",
+      "country": "CN",
+      "keywords": [
+        "咸阳",
+        "Xianyang",
+        "xy",
+        "咸阳市",
+        "CN-6104"
+      ],
+      "latitude": 34.3378,
+      "longitude": 108.7026
+    },
+    {
+      "value": "CN-610500",
+      "label": "渭南",
+      "label[en]": "Weinan",
+      "country": "CN",
+      "keywords": [
+        "渭南",
+        "Weinan",
+        "wn",
+        "渭南市",
+        "CN-6105"
+      ],
+      "latitude": 34.5035,
+      "longitude": 109.5089
+    },
+    {
+      "value": "CN-610600",
+      "label": "延安",
+      "label[en]": "Yanan",
+      "country": "CN",
+      "keywords": [
+        "延安",
+        "Yanan",
+        "ya",
+        "延安市",
+        "CN-6106"
+      ],
+      "latitude": 36.5989,
+      "longitude": 109.4917
+    },
+    {
+      "value": "CN-610700",
+      "label": "汉中",
+      "label[en]": "Hanzhong",
+      "country": "CN",
+      "keywords": [
+        "汉中",
+        "Hanzhong",
+        "hz",
+        "汉中市",
+        "CN-6107"
+      ],
+      "latitude": 33.0751,
+      "longitude": 107.0221
+    },
+    {
+      "value": "CN-610800",
+      "label": "榆林",
+      "label[en]": "Yulin",
+      "country": "CN",
+      "keywords": [
+        "榆林",
+        "Yulin",
+        "yl",
+        "榆林市",
+        "CN-6108"
+      ],
+      "latitude": 38.2918,
+      "longitude": 109.7375
+    },
+    {
+      "value": "CN-610900",
+      "label": "安康",
+      "label[en]": "Ankang",
+      "country": "CN",
+      "keywords": [
+        "安康",
+        "Ankang",
+        "ak",
+        "安康市",
+        "CN-6109"
+      ],
+      "latitude": 32.68,
+      "longitude": 109.0172
+    },
+    {
+      "value": "CN-611000",
+      "label": "商洛",
+      "label[en]": "Shangluo",
+      "country": "CN",
+      "keywords": [
+        "商洛",
+        "Shangluo",
+        "sl",
+        "商洛市",
+        "CN-6110"
+      ],
+      "latitude": 33.8667,
+      "longitude": 109.9306
+    },
+    {
+      "value": "CN-620100",
+      "label": "兰州",
+      "label[en]": "Lanzhou",
+      "country": "CN",
+      "keywords": [
+        "兰州",
+        "Lanzhou",
+        "lz",
+        "兰州市",
+        "CN-6201"
+      ],
+      "latitude": 36.057,
+      "longitude": 103.8399
+    },
+    {
+      "value": "CN-620200",
+      "label": "嘉峪关",
+      "label[en]": "Jiayuguan",
+      "country": "CN",
+      "keywords": [
+        "嘉峪关",
+        "Jiayuguan",
+        "jyg",
+        "嘉峪关市",
+        "CN-6202"
+      ],
+      "latitude": 39.8112,
+      "longitude": 98.2862
+    },
+    {
+      "value": "CN-620300",
+      "label": "金昌",
+      "label[en]": "Jinchang",
+      "country": "CN",
+      "keywords": [
+        "金昌",
+        "Jinchang",
+        "jc",
+        "金昌市",
+        "CN-6203"
+      ],
+      "latitude": 38.5006,
+      "longitude": 102.1938
+    },
+    {
+      "value": "CN-620400",
+      "label": "白银",
+      "label[en]": "Baiyin",
+      "country": "CN",
+      "keywords": [
+        "白银",
+        "Baiyin",
+        "by",
+        "白银市",
+        "CN-6204"
+      ],
+      "latitude": 36.547,
+      "longitude": 104.1702
+    },
+    {
+      "value": "CN-620500",
+      "label": "天水",
+      "label[en]": "Tianshui",
+      "country": "CN",
+      "keywords": [
+        "天水",
+        "Tianshui",
+        "ts",
+        "天水市",
+        "CN-6205"
+      ],
+      "latitude": 34.5795,
+      "longitude": 105.7424
+    },
+    {
+      "value": "CN-620600",
+      "label": "武威",
+      "label[en]": "Wuwei",
+      "country": "CN",
+      "keywords": [
+        "武威",
+        "Wuwei",
+        "ww",
+        "武威市",
+        "CN-6206"
+      ],
+      "latitude": 37.9267,
+      "longitude": 102.632
+    },
+    {
+      "value": "CN-620700",
+      "label": "张掖",
+      "label[en]": "Zhangye",
+      "country": "CN",
+      "keywords": [
+        "张掖",
+        "Zhangye",
+        "zy",
+        "张掖市",
+        "CN-6207"
+      ],
+      "latitude": 38.9342,
+      "longitude": 100.4517
+    },
+    {
+      "value": "CN-620800",
+      "label": "平凉",
+      "label[en]": "Pingliang",
+      "country": "CN",
+      "keywords": [
+        "平凉",
+        "Pingliang",
+        "pl",
+        "平凉市",
+        "CN-6208"
+      ],
+      "latitude": 35.5392,
+      "longitude": 106.6861
+    },
+    {
+      "value": "CN-620900",
+      "label": "酒泉",
+      "label[en]": "Jiuquan",
+      "country": "CN",
+      "keywords": [
+        "酒泉",
+        "Jiuquan",
+        "jq",
+        "酒泉市",
+        "CN-6209"
+      ],
+      "latitude": 39.7432,
+      "longitude": 98.5174
+    },
+    {
+      "value": "CN-621000",
+      "label": "庆阳",
+      "label[en]": "Qingyang",
+      "country": "CN",
+      "keywords": [
+        "庆阳",
+        "Qingyang",
+        "qy",
+        "庆阳市",
+        "CN-6210"
+      ],
+      "latitude": 35.7098,
+      "longitude": 107.6445
+    },
+    {
+      "value": "CN-621100",
+      "label": "定西",
+      "label[en]": "Dingxi",
+      "country": "CN",
+      "keywords": [
+        "定西",
+        "Dingxi",
+        "dx",
+        "定西市",
+        "CN-6211"
+      ],
+      "latitude": 35.5709,
+      "longitude": 104.623
+    },
+    {
+      "value": "CN-621200",
+      "label": "陇南",
+      "label[en]": "Longnan",
+      "country": "CN",
+      "keywords": [
+        "陇南",
+        "Longnan",
+        "ln",
+        "陇南市",
+        "CN-6212"
+      ],
+      "latitude": 33.3979,
+      "longitude": 104.917
+    },
+    {
+      "value": "CN-622900",
+      "label": "临夏",
+      "label[en]": "Linxia",
+      "country": "CN",
+      "keywords": [
+        "临夏",
+        "Linxia",
+        "lx",
+        "临夏回族自治州",
+        "CN-6229"
+      ],
+      "latitude": 35.6003,
+      "longitude": 103.2064
+    },
+    {
+      "value": "CN-623000",
+      "label": "甘南",
+      "label[en]": "Gannan",
+      "country": "CN",
+      "keywords": [
+        "甘南",
+        "Gannan",
+        "gn",
+        "甘南藏族自治州",
+        "CN-6230"
+      ],
+      "latitude": 34.9856,
+      "longitude": 102.9094
+    },
+    {
+      "value": "CN-630100",
+      "label": "西宁",
+      "label[en]": "Xining",
+      "country": "CN",
+      "keywords": [
+        "西宁",
+        "Xining",
+        "xn",
+        "西宁市",
+        "CN-6301"
+      ],
+      "latitude": 36.6255,
+      "longitude": 101.7574
+    },
+    {
+      "value": "CN-630200",
+      "label": "海东",
+      "label[en]": "Haidong",
+      "country": "CN",
+      "keywords": [
+        "海东",
+        "Haidong",
+        "hd",
+        "海东市",
+        "CN-6302"
+      ],
+      "latitude": 36.48,
+      "longitude": 102.4164
+    },
+    {
+      "value": "CN-632200",
+      "label": "海北",
+      "label[en]": "Haibei",
+      "country": "CN",
+      "keywords": [
+        "海北",
+        "Haibei",
+        "hb",
+        "海北藏族自治州",
+        "CN-6322"
+      ],
+      "latitude": 36.9558,
+      "longitude": 100.9
+    },
+    {
+      "value": "CN-632300",
+      "label": "黄南",
+      "label[en]": "Huangnan",
+      "country": "CN",
+      "keywords": [
+        "黄南",
+        "Huangnan",
+        "hn",
+        "黄南藏族自治州",
+        "CN-6323"
+      ],
+      "latitude": 35.5148,
+      "longitude": 102.016
+    },
+    {
+      "value": "CN-632500",
+      "label": "海南",
+      "label[en]": "Hainan",
+      "country": "CN",
+      "keywords": [
+        "海南",
+        "Hainan",
+        "hn",
+        "海南藏族自治州",
+        "CN-6325"
+      ],
+      "latitude": 36.2814,
+      "longitude": 100.6131
+    },
+    {
+      "value": "CN-632600",
+      "label": "果洛",
+      "label[en]": "Golog",
+      "country": "CN",
+      "keywords": [
+        "果洛",
+        "Golog",
+        "guoluo",
+        "gl",
+        "果洛藏族自治州",
+        "CN-6326"
+      ],
+      "latitude": 34.4744,
+      "longitude": 100.245
+    },
+    {
+      "value": "CN-632700",
+      "label": "玉树",
+      "label[en]": "Yushu",
+      "country": "CN",
+      "keywords": [
+        "玉树",
+        "Yushu",
+        "ys",
+        "玉树藏族自治州",
+        "CN-6327"
+      ],
+      "latitude": 33.0012,
+      "longitude": 97.0089
+    },
+    {
+      "value": "CN-632800",
+      "label": "海西",
+      "label[en]": "Haixi",
+      "country": "CN",
+      "keywords": [
+        "海西",
+        "Haixi",
+        "hx",
+        "海西蒙古族藏族自治州",
+        "CN-6328"
+      ],
+      "latitude": 37.3693,
+      "longitude": 97.3702
+    },
+    {
+      "value": "CN-640100",
+      "label": "银川",
+      "label[en]": "Yinchuan",
+      "country": "CN",
+      "keywords": [
+        "银川",
+        "Yinchuan",
+        "yc",
+        "银川市",
+        "CN-6401"
+      ],
+      "latitude": 38.4681,
+      "longitude": 106.2731
+    },
+    {
+      "value": "CN-640200",
+      "label": "石嘴山",
+      "label[en]": "Shizuishan",
+      "country": "CN",
+      "keywords": [
+        "石嘴山",
+        "Shizuishan",
+        "szs",
+        "石嘴山市",
+        "CN-6402"
+      ],
+      "latitude": 38.9808,
+      "longitude": 106.3892
+    },
+    {
+      "value": "CN-640300",
+      "label": "吴忠",
+      "label[en]": "Wuzhong",
+      "country": "CN",
+      "keywords": [
+        "吴忠",
+        "Wuzhong",
+        "wz",
+        "吴忠市",
+        "CN-6403"
+      ],
+      "latitude": 37.9867,
+      "longitude": 106.201
+    },
+    {
+      "value": "CN-640400",
+      "label": "固原",
+      "label[en]": "Guyuan",
+      "country": "CN",
+      "keywords": [
+        "固原",
+        "Guyuan",
+        "gy",
+        "固原市",
+        "CN-6404"
+      ],
+      "latitude": 36.0067,
+      "longitude": 106.2808
+    },
+    {
+      "value": "CN-640500",
+      "label": "中卫",
+      "label[en]": "Zhongwei",
+      "country": "CN",
+      "keywords": [
+        "中卫",
+        "Zhongwei",
+        "zw",
+        "中卫市",
+        "CN-6405"
+      ],
+      "latitude": 37.5113,
+      "longitude": 105.1907
+    },
+    {
+      "value": "CN-650100",
+      "label": "乌鲁木齐",
+      "label[en]": "Urumqi",
+      "country": "CN",
+      "keywords": [
+        "乌鲁木齐",
+        "Urumqi",
+        "wulumuqi",
+        "wlmq",
+        "乌鲁木齐市",
+        "CN-6501"
+      ],
+      "latitude": 43.801,
+      "longitude": 87.6005
+    },
+    {
+      "value": "CN-650200",
+      "label": "克拉玛依",
+      "label[en]": "Kelamayi",
+      "country": "CN",
+      "keywords": [
+        "克拉玛依",
+        "Kelamayi",
+        "klmy",
+        "克拉玛依市",
+        "CN-6502"
+      ],
+      "latitude": 45.5847,
+      "longitude": 84.8872
+    },
+    {
+      "value": "CN-650400",
+      "label": "吐鲁番",
+      "label[en]": "Turpan",
+      "country": "CN",
+      "keywords": [
+        "吐鲁番",
+        "Turpan",
+        "tulufan",
+        "tlf",
+        "吐鲁番市",
+        "CN-6504"
+      ],
+      "latitude": 42.9477,
+      "longitude": 89.1789
+    },
+    {
+      "value": "CN-650500",
+      "label": "哈密",
+      "label[en]": "Hami",
+      "country": "CN",
+      "keywords": [
+        "哈密",
+        "Hami",
+        "hm",
+        "哈密市",
+        "CN-6505"
+      ],
+      "latitude": 42.8339,
+      "longitude": 93.506
+    },
+    {
+      "value": "CN-652300",
+      "label": "昌吉",
+      "label[en]": "Changji",
+      "country": "CN",
+      "keywords": [
+        "昌吉",
+        "Changji",
+        "cj",
+        "昌吉回族自治州",
+        "CN-6523"
+      ],
+      "latitude": 44.0078,
+      "longitude": 87.3046
+    },
+    {
+      "value": "CN-652700",
+      "label": "博尔塔拉蒙古",
+      "label[en]": "Bortala",
+      "country": "CN",
+      "keywords": [
+        "博尔塔拉蒙古",
+        "Bortala",
+        "boertalamenggu",
+        "betlmg",
+        "博尔塔拉蒙古自治州",
+        "CN-6527"
+      ],
+      "latitude": 44.8933,
+      "longitude": 82.0699
+    },
+    {
+      "value": "CN-652800",
+      "label": "巴音郭楞蒙古",
+      "label[en]": "Bayinguolengmenggu",
+      "country": "CN",
+      "keywords": [
+        "巴音郭楞蒙古",
+        "Bayinguolengmenggu",
+        "byglmg",
+        "巴音郭楞蒙古自治州",
+        "CN-6528"
+      ],
+      "latitude": 41.7606,
+      "longitude": 86.1523
+    },
+    {
+      "value": "CN-652900",
+      "label": "阿克苏",
+      "label[en]": "Aksu",
+      "country": "CN",
+      "keywords": [
+        "阿克苏",
+        "Aksu",
+        "akesu",
+        "aks",
+        "阿克苏地区",
+        "CN-6529"
+      ],
+      "latitude": 41.1842,
+      "longitude": 80.2792
+    },
+    {
+      "value": "CN-653000",
+      "label": "克孜勒苏柯尔克孜",
+      "label[en]": "Kezileisukeerkezi",
+      "country": "CN",
+      "keywords": [
+        "克孜勒苏柯尔克孜",
+        "Kezileisukeerkezi",
+        "kzlskekz",
+        "克孜勒苏柯尔克孜自治州",
+        "CN-6530"
+      ],
+      "latitude": 39.7084,
+      "longitude": 76.1797
+    },
+    {
+      "value": "CN-653100",
+      "label": "喀什",
+      "label[en]": "Kashgar",
+      "country": "CN",
+      "keywords": [
+        "喀什",
+        "Kashgar",
+        "kashen",
+        "ks",
+        "喀什地区",
+        "CN-6531"
+      ],
+      "latitude": 39.4672,
+      "longitude": 75.9868
+    },
+    {
+      "value": "CN-653200",
+      "label": "和田",
+      "label[en]": "Hotan",
+      "country": "CN",
+      "keywords": [
+        "和田",
+        "Hotan",
+        "hetian",
+        "ht",
+        "和田地区",
+        "CN-6532"
+      ],
+      "latitude": 37.1093,
+      "longitude": 79.9343
+    },
+    {
+      "value": "CN-654000",
+      "label": "伊犁哈萨克",
+      "label[en]": "Yilihasake",
+      "country": "CN",
+      "keywords": [
+        "伊犁哈萨克",
+        "Yilihasake",
+        "ylhsk",
+        "伊犁哈萨克自治州",
+        "CN-6540"
+      ],
+      "latitude": 43.9151,
+      "longitude": 81.3215
+    },
+    {
+      "value": "CN-654200",
+      "label": "塔城",
+      "label[en]": "Tacheng",
+      "country": "CN",
+      "keywords": [
+        "塔城",
+        "Tacheng",
+        "tc",
+        "塔城地区",
+        "CN-6542"
+      ],
+      "latitude": 46.7454,
+      "longitude": 82.9585
+    },
+    {
+      "value": "CN-654300",
+      "label": "阿勒泰",
+      "label[en]": "Altay",
+      "country": "CN",
+      "keywords": [
+        "阿勒泰",
+        "Altay",
+        "aleitai",
+        "alt",
+        "阿勒泰地区",
+        "CN-6543"
+      ],
+      "latitude": 47.8505,
+      "longitude": 88.1329
+    },
+    {
+      "value": "AE-AUH",
+      "label": "阿布扎比",
+      "label[en]": "Abu Dhabi",
+      "country": "AE",
+      "keywords": [
+        "阿布扎比",
+        "Abu Dhabi",
+        "abuzhabi",
+        "abzb",
+        "abudhabi",
+        "auh"
+      ],
+      "latitude": 24.4512,
+      "longitude": 54.397
+    },
+    {
+      "value": "AE-DXB",
+      "label": "迪拜",
+      "label[en]": "Dubai",
+      "country": "AE",
+      "keywords": [
+        "迪拜",
+        "Dubai",
+        "dibai",
+        "db",
+        "dxb"
+      ],
+      "latitude": 25.0772,
+      "longitude": 55.3093
+    },
+    {
+      "value": "AR-BUE",
+      "label": "布宜诺斯艾利斯",
+      "label[en]": "Buenos Aires",
+      "country": "AR",
+      "keywords": [
+        "布宜诺斯艾利斯",
+        "Buenos Aires",
+        "buyinuosiailisi",
+        "bynsals",
+        "buenosaires",
+        "bue"
+      ],
+      "latitude": -34.6131,
+      "longitude": -58.3772
+    },
+    {
+      "value": "AT-VIE",
+      "label": "维也纳",
+      "label[en]": "Vienna",
+      "country": "AT",
+      "keywords": [
+        "维也纳",
+        "Vienna",
+        "weiyena",
+        "wyn",
+        "vie"
+      ],
+      "latitude": 48.2085,
+      "longitude": 16.3721
+    },
+    {
+      "value": "AU-BNE",
+      "label": "布里斯班",
+      "label[en]": "Brisbane",
+      "country": "AU",
+      "keywords": [
+        "布里斯班",
+        "Brisbane",
+        "bulisiban",
+        "blsb",
+        "bne"
+      ],
+      "latitude": -27.4679,
+      "longitude": 153.0281
+    },
+    {
+      "value": "AU-MEL",
+      "label": "墨尔本",
+      "label[en]": "Melbourne",
+      "country": "AU",
+      "keywords": [
+        "墨尔本",
+        "Melbourne",
+        "moerben",
+        "meb",
+        "mel"
+      ],
+      "latitude": -37.814,
+      "longitude": 144.9633
+    },
+    {
+      "value": "AU-PER",
+      "label": "珀斯",
+      "label[en]": "Perth",
+      "country": "AU",
+      "keywords": [
+        "珀斯",
+        "Perth",
+        "posi",
+        "ps",
+        "per"
+      ],
+      "latitude": -31.9522,
+      "longitude": 115.8614
+    },
+    {
+      "value": "AU-SYD",
+      "label": "悉尼",
+      "label[en]": "Sydney",
+      "country": "AU",
+      "keywords": [
+        "悉尼",
+        "Sydney",
+        "xini",
+        "xn",
+        "syd"
+      ],
+      "latitude": -33.8678,
+      "longitude": 151.2073
+    },
+    {
+      "value": "BD-DAC",
+      "label": "达卡",
+      "label[en]": "Dhaka",
+      "country": "BD",
+      "keywords": [
+        "达卡",
+        "Dhaka",
+        "daka",
+        "dk",
+        "dac"
+      ],
+      "latitude": 23.7104,
+      "longitude": 90.4074
+    },
+    {
+      "value": "BE-BRU",
+      "label": "布鲁塞尔",
+      "label[en]": "Brussels",
+      "country": "BE",
+      "keywords": [
+        "布鲁塞尔",
+        "Brussels",
+        "bulusaier",
+        "blse",
+        "bru"
+      ],
+      "latitude": 50.8505,
+      "longitude": 4.3488
+    },
+    {
+      "value": "BR-RIO",
+      "label": "里约热内卢",
+      "label[en]": "Rio de Janeiro",
+      "country": "BR",
+      "keywords": [
+        "里约热内卢",
+        "Rio de Janeiro",
+        "liyuereneilu",
+        "lyrnl",
+        "riodejaneiro",
+        "rio"
+      ],
+      "latitude": -22.9064,
+      "longitude": -43.1822
+    },
+    {
+      "value": "BR-SAO",
+      "label": "圣保罗",
+      "label[en]": "São Paulo",
+      "country": "BR",
+      "keywords": [
+        "圣保罗",
+        "São Paulo",
+        "shengbaoluo",
+        "sbl",
+        "sãopaulo",
+        "sao paulo",
+        "saopaulo",
+        "sao"
+      ],
+      "latitude": -23.5475,
+      "longitude": -46.6361
+    },
+    {
+      "value": "CA-YMQ",
+      "label": "蒙特利尔",
+      "label[en]": "Montréal",
+      "country": "CA",
+      "keywords": [
+        "蒙特利尔",
+        "Montréal",
+        "mengtelier",
+        "mtle",
+        "montreal",
+        "ymq"
+      ],
+      "latitude": 45.5088,
+      "longitude": -73.5878
+    },
+    {
+      "value": "CA-YTO",
+      "label": "多伦多",
+      "label[en]": "Toronto",
+      "country": "CA",
+      "keywords": [
+        "多伦多",
+        "Toronto",
+        "duolunduo",
+        "dld",
+        "yto"
+      ],
+      "latitude": 43.6533,
+      "longitude": -79.3839
+    },
+    {
+      "value": "CA-YVR",
+      "label": "温哥华",
+      "label[en]": "Vancouver",
+      "country": "CA",
+      "keywords": [
+        "温哥华",
+        "Vancouver",
+        "wengehua",
+        "wgh",
+        "yvr"
+      ],
+      "latitude": 49.2497,
+      "longitude": -123.1193
+    },
+    {
+      "value": "CH-GVA",
+      "label": "日内瓦",
+      "label[en]": "Geneva",
+      "country": "CH",
+      "keywords": [
+        "日内瓦",
+        "Geneva",
+        "rineiwa",
+        "rnw",
+        "gva"
+      ],
+      "latitude": 46.2022,
+      "longitude": 6.1457
+    },
+    {
+      "value": "CH-ZRH",
+      "label": "苏黎世",
+      "label[en]": "Zurich",
+      "country": "CH",
+      "keywords": [
+        "苏黎世",
+        "Zurich",
+        "sulishi",
+        "sls",
+        "zrh"
+      ],
+      "latitude": 47.3667,
+      "longitude": 8.55
+    },
+    {
+      "value": "CL-SCL",
+      "label": "圣地亚哥",
+      "label[en]": "Santiago",
+      "country": "CL",
+      "keywords": [
+        "圣地亚哥",
+        "Santiago",
+        "shengdeyage",
+        "sdyg",
+        "scl"
+      ],
+      "latitude": -33.4569,
+      "longitude": -70.6483
+    },
+    {
+      "value": "CO-BOG",
+      "label": "波哥大",
+      "label[en]": "Bogotá",
+      "country": "CO",
+      "keywords": [
+        "波哥大",
+        "Bogotá",
+        "bogeda",
+        "bgd",
+        "bogota",
+        "bog"
+      ],
+      "latitude": 4.6097,
+      "longitude": -74.0817
+    },
+    {
+      "value": "CZ-PRG",
+      "label": "布拉格",
+      "label[en]": "Prague",
+      "country": "CZ",
+      "keywords": [
+        "布拉格",
+        "Prague",
+        "bulage",
+        "blg",
+        "prg"
+      ],
+      "latitude": 50.088,
+      "longitude": 14.4208
+    },
+    {
+      "value": "DE-BER",
+      "label": "柏林",
+      "label[en]": "Berlin",
+      "country": "DE",
+      "keywords": [
+        "柏林",
+        "Berlin",
+        "bailin",
+        "bl",
+        "ber"
+      ],
+      "latitude": 52.5244,
+      "longitude": 13.4105
+    },
+    {
+      "value": "DE-FRA",
+      "label": "法兰克福",
+      "label[en]": "Frankfurt am Main",
+      "country": "DE",
+      "keywords": [
+        "法兰克福",
+        "Frankfurt am Main",
+        "falankefu",
+        "flkf",
+        "frankfurtammain",
+        "fra"
+      ],
+      "latitude": 50.1155,
+      "longitude": 8.6842
+    },
+    {
+      "value": "DE-MUC",
+      "label": "慕尼黑",
+      "label[en]": "Munich",
+      "country": "DE",
+      "keywords": [
+        "慕尼黑",
+        "Munich",
+        "munihei",
+        "mnh",
+        "muc"
+      ],
+      "latitude": 48.1374,
+      "longitude": 11.5755
+    },
+    {
+      "value": "DK-CPH",
+      "label": "哥本哈根",
+      "label[en]": "Copenhagen",
+      "country": "DK",
+      "keywords": [
+        "哥本哈根",
+        "Copenhagen",
+        "gebenhagen",
+        "gbhg",
+        "cph"
+      ],
+      "latitude": 55.6759,
+      "longitude": 12.5655
+    },
+    {
+      "value": "EG-ALY",
+      "label": "亚历山大",
+      "label[en]": "Alexandria",
+      "country": "EG",
+      "keywords": [
+        "亚历山大",
+        "Alexandria",
+        "yalishanda",
+        "ylsd",
+        "aly"
+      ],
+      "latitude": 31.2018,
+      "longitude": 29.9158
+    },
+    {
+      "value": "EG-CAI",
+      "label": "开罗",
+      "label[en]": "Cairo",
+      "country": "EG",
+      "keywords": [
+        "开罗",
+        "Cairo",
+        "kailuo",
+        "kl",
+        "cai"
+      ],
+      "latitude": 30.0626,
+      "longitude": 31.2497
+    },
+    {
+      "value": "ES-BCN",
+      "label": "巴塞罗那",
+      "label[en]": "Barcelona",
+      "country": "ES",
+      "keywords": [
+        "巴塞罗那",
+        "Barcelona",
+        "basailuona",
+        "bsln",
+        "bcn"
+      ],
+      "latitude": 41.3888,
+      "longitude": 2.159
+    },
+    {
+      "value": "ES-MAD",
+      "label": "马德里",
+      "label[en]": "Madrid",
+      "country": "ES",
+      "keywords": [
+        "马德里",
+        "Madrid",
+        "madeli",
+        "mdl",
+        "mad"
+      ],
+      "latitude": 40.4165,
+      "longitude": -3.7026
+    },
+    {
+      "value": "ET-ADD",
+      "label": "亚的斯亚贝巴",
+      "label[en]": "Addis Ababa",
+      "country": "ET",
+      "keywords": [
+        "亚的斯亚贝巴",
+        "Addis Ababa",
+        "yadesiyabeiba",
+        "ydsybb",
+        "addisababa",
+        "add"
+      ],
+      "latitude": 9.025,
+      "longitude": 38.7469
+    },
+    {
+      "value": "FI-HEL",
+      "label": "赫尔辛基",
+      "label[en]": "Helsinki",
+      "country": "FI",
+      "keywords": [
+        "赫尔辛基",
+        "Helsinki",
+        "heerxinji",
+        "hexj",
+        "hel"
+      ],
+      "latitude": 60.1695,
+      "longitude": 24.9354
+    },
+    {
+      "value": "FR-PAR",
+      "label": "巴黎",
+      "label[en]": "Paris",
+      "country": "FR",
+      "keywords": [
+        "巴黎",
+        "Paris",
+        "bali",
+        "bl",
+        "par"
+      ],
+      "latitude": 48.8534,
+      "longitude": 2.3488
+    },
+    {
+      "value": "GB-EDI",
+      "label": "爱丁堡",
+      "label[en]": "Edinburgh",
+      "country": "GB",
+      "keywords": [
+        "爱丁堡",
+        "Edinburgh",
+        "aidingbao",
+        "adb",
+        "edi"
+      ],
+      "latitude": 55.9521,
+      "longitude": -3.1965
+    },
+    {
+      "value": "GB-LON",
+      "label": "伦敦",
+      "label[en]": "London",
+      "country": "GB",
+      "keywords": [
+        "伦敦",
+        "London",
+        "lundun",
+        "ld",
+        "lon"
+      ],
+      "latitude": 51.5085,
+      "longitude": -0.1257
+    },
+    {
+      "value": "GR-ATH",
+      "label": "雅典",
+      "label[en]": "Athens",
+      "country": "GR",
+      "keywords": [
+        "雅典",
+        "Athens",
+        "yadian",
+        "yd",
+        "ath"
+      ],
+      "latitude": 37.9838,
+      "longitude": 23.7278
+    },
+    {
+      "value": "HK-HKG",
+      "label": "香港",
+      "label[en]": "Hong Kong",
+      "country": "HK",
+      "keywords": [
+        "香港",
+        "Hong Kong",
+        "xianggang",
+        "xg",
+        "hongkong",
+        "hkg"
+      ],
+      "latitude": 22.2783,
+      "longitude": 114.1747
+    },
+    {
+      "value": "HU-BUD",
+      "label": "布达佩斯",
+      "label[en]": "Budapest",
+      "country": "HU",
+      "keywords": [
+        "布达佩斯",
+        "Budapest",
+        "budapeisi",
+        "bdps",
+        "bud"
+      ],
+      "latitude": 47.4984,
+      "longitude": 19.0404
+    },
+    {
+      "value": "ID-JKT",
+      "label": "雅加达",
+      "label[en]": "Jakarta",
+      "country": "ID",
+      "keywords": [
+        "雅加达",
+        "Jakarta",
+        "yajiada",
+        "yjd",
+        "jkt"
+      ],
+      "latitude": -6.2146,
+      "longitude": 106.8451
+    },
+    {
+      "value": "IE-DUB",
+      "label": "都柏林",
+      "label[en]": "Dublin",
+      "country": "IE",
+      "keywords": [
+        "都柏林",
+        "Dublin",
+        "doubailin",
+        "dbl",
+        "dub"
+      ],
+      "latitude": 53.3331,
+      "longitude": -6.2489
+    },
+    {
+      "value": "IL-TLV",
+      "label": "特拉维夫",
+      "label[en]": "Tel Aviv",
+      "country": "IL",
+      "keywords": [
+        "特拉维夫",
+        "Tel Aviv",
+        "telaweifu",
+        "tlwf",
+        "telaviv",
+        "tlv"
+      ],
+      "latitude": 32.0809,
+      "longitude": 34.7806
+    },
+    {
+      "value": "IN-BLR",
+      "label": "班加罗尔",
+      "label[en]": "Bengaluru",
+      "country": "IN",
+      "keywords": [
+        "班加罗尔",
+        "Bengaluru",
+        "banjialuoer",
+        "bjle",
+        "blr"
+      ],
+      "latitude": 12.9719,
+      "longitude": 77.5937
+    },
+    {
+      "value": "IN-BOM",
+      "label": "孟买",
+      "label[en]": "Mumbai",
+      "country": "IN",
+      "keywords": [
+        "孟买",
+        "Mumbai",
+        "mengmai",
+        "mm",
+        "bom"
+      ],
+      "latitude": 19.0728,
+      "longitude": 72.8826
+    },
+    {
+      "value": "IN-CCU",
+      "label": "加尔各答",
+      "label[en]": "Kolkata",
+      "country": "IN",
+      "keywords": [
+        "加尔各答",
+        "Kolkata",
+        "jiaergeda",
+        "jegd",
+        "ccu"
+      ],
+      "latitude": 22.5626,
+      "longitude": 88.363
+    },
+    {
+      "value": "IN-DEL",
+      "label": "新德里",
+      "label[en]": "New Delhi",
+      "country": "IN",
+      "keywords": [
+        "新德里",
+        "New Delhi",
+        "xindeli",
+        "xdl",
+        "newdelhi",
+        "del"
+      ],
+      "latitude": 28.6519,
+      "longitude": 77.2315
+    },
+    {
+      "value": "IR-THR",
+      "label": "德黑兰",
+      "label[en]": "Tehran",
+      "country": "IR",
+      "keywords": [
+        "德黑兰",
+        "Tehran",
+        "deheilan",
+        "dhl",
+        "thr"
+      ],
+      "latitude": 32.7033,
+      "longitude": 51.1538
+    },
+    {
+      "value": "IS-REK",
+      "label": "雷克雅未克",
+      "label[en]": "Reykjavík",
+      "country": "IS",
+      "keywords": [
+        "雷克雅未克",
+        "Reykjavík",
+        "leikeyaweike",
+        "lkywk",
+        "reykjavik",
+        "rek"
+      ],
+      "latitude": 64.1355,
+      "longitude": -21.8954
+    },
+    {
+      "value": "IT-MIL",
+      "label": "米兰",
+      "label[en]": "Milan",
+      "country": "IT",
+      "keywords": [
+        "米兰",
+        "Milan",
+        "ml",
+        "mil"
+      ],
+      "latitude": 45.4643,
+      "longitude": 9.1895
+    },
+    {
+      "value": "IT-ROM",
+      "label": "罗马",
+      "label[en]": "Rome",
+      "country": "IT",
+      "keywords": [
+        "罗马",
+        "Rome",
+        "luoma",
+        "lm",
+        "rom"
+      ],
+      "latitude": 41.8919,
+      "longitude": 12.5113
+    },
+    {
+      "value": "JP-OSA",
+      "label": "大阪",
+      "label[en]": "Osaka",
+      "country": "JP",
+      "keywords": [
+        "大阪",
+        "Osaka",
+        "daban",
+        "db",
+        "osa"
+      ],
+      "latitude": 34.6938,
+      "longitude": 135.5011
+    },
+    {
+      "value": "JP-TYO",
+      "label": "东京",
+      "label[en]": "Tokyo",
+      "country": "JP",
+      "keywords": [
+        "东京",
+        "Tokyo",
+        "dongjing",
+        "dj",
+        "tyo"
+      ],
+      "latitude": 35.6895,
+      "longitude": 139.6917
+    },
+    {
+      "value": "KE-NBO",
+      "label": "内罗毕",
+      "label[en]": "Nairobi",
+      "country": "KE",
+      "keywords": [
+        "内罗毕",
+        "Nairobi",
+        "neiluobi",
+        "nlb",
+        "nbo"
+      ],
+      "latitude": -1.2833,
+      "longitude": 36.8167
+    },
+    {
+      "value": "KH-PNH",
+      "label": "金边",
+      "label[en]": "Phnom Penh",
+      "country": "KH",
+      "keywords": [
+        "金边",
+        "Phnom Penh",
+        "jinbian",
+        "jb",
+        "phnompenh",
+        "pnh"
+      ],
+      "latitude": 11.5625,
+      "longitude": 104.916
+    },
+    {
+      "value": "KP-PYO",
+      "label": "平壤",
+      "label[en]": "Pyongyang",
+      "country": "KP",
+      "keywords": [
+        "平壤",
+        "Pyongyang",
+        "pingrang",
+        "pr",
+        "pyo"
+      ],
+      "latitude": 39.0339,
+      "longitude": 125.7543
+    },
+    {
+      "value": "KR-PUS",
+      "label": "釜山",
+      "label[en]": "Busan",
+      "country": "KR",
+      "keywords": [
+        "釜山",
+        "Busan",
+        "fushan",
+        "fs",
+        "pus"
+      ],
+      "latitude": 35.1017,
+      "longitude": 129.03
+    },
+    {
+      "value": "KR-SEL",
+      "label": "首尔",
+      "label[en]": "Seoul",
+      "country": "KR",
+      "keywords": [
+        "首尔",
+        "Seoul",
+        "shouer",
+        "se",
+        "sel"
+      ],
+      "latitude": 37.566,
+      "longitude": 126.9784
+    },
+    {
+      "value": "KZ-ALA",
+      "label": "阿拉木图",
+      "label[en]": "Almaty",
+      "country": "KZ",
+      "keywords": [
+        "阿拉木图",
+        "Almaty",
+        "alamutu",
+        "almt",
+        "ala"
+      ],
+      "latitude": 43.2525,
+      "longitude": 76.9115
+    },
+    {
+      "value": "KZ-NQZ",
+      "label": "阿斯塔纳",
+      "label[en]": "Astana",
+      "country": "KZ",
+      "keywords": [
+        "阿斯塔纳",
+        "Astana",
+        "asitana",
+        "astn",
+        "nqz"
+      ],
+      "latitude": 51.1801,
+      "longitude": 71.446
+    },
+    {
+      "value": "LK-CMB",
+      "label": "科伦坡",
+      "label[en]": "Colombo",
+      "country": "LK",
+      "keywords": [
+        "科伦坡",
+        "Colombo",
+        "kelunpo",
+        "klp",
+        "cmb"
+      ],
+      "latitude": 6.9355,
+      "longitude": 79.8487
+    },
+    {
+      "value": "MA-CAS",
+      "label": "卡萨布兰卡",
+      "label[en]": "Casablanca",
+      "country": "MA",
+      "keywords": [
+        "卡萨布兰卡",
+        "Casablanca",
+        "kasabulanka",
+        "ksblk",
+        "cas"
+      ],
+      "latitude": 33.5883,
+      "longitude": -7.6114
+    },
+    {
+      "value": "MM-RGN",
+      "label": "仰光",
+      "label[en]": "Yangon",
+      "country": "MM",
+      "keywords": [
+        "仰光",
+        "Yangon",
+        "yangguang",
+        "yg",
+        "rgn"
+      ],
+      "latitude": 16.8053,
+      "longitude": 96.1561
+    },
+    {
+      "value": "MN-ULN",
+      "label": "乌兰巴托",
+      "label[en]": "Ulaanbaatar",
+      "country": "MN",
+      "keywords": [
+        "乌兰巴托",
+        "Ulaanbaatar",
+        "wulanbatuo",
+        "wlbt",
+        "uln"
+      ],
+      "latitude": 47.9077,
+      "longitude": 106.8832
+    },
+    {
+      "value": "MO-MFM",
+      "label": "澳门",
+      "label[en]": "Macau",
+      "country": "MO",
+      "keywords": [
+        "澳门",
+        "Macau",
+        "aomen",
+        "am",
+        "mfm"
+      ],
+      "latitude": 22.2006,
+      "longitude": 113.5461
+    },
+    {
+      "value": "MX-MEX",
+      "label": "墨西哥城",
+      "label[en]": "Mexico City",
+      "country": "MX",
+      "keywords": [
+        "墨西哥城",
+        "Mexico City",
+        "moxigecheng",
+        "mxgc",
+        "mexicocity",
+        "mex"
+      ],
+      "latitude": 19.4285,
+      "longitude": -99.1277
+    },
+    {
+      "value": "MY-KUL",
+      "label": "吉隆坡",
+      "label[en]": "Kuala Lumpur",
+      "country": "MY",
+      "keywords": [
+        "吉隆坡",
+        "Kuala Lumpur",
+        "jilongpo",
+        "jlp",
+        "kualalumpur",
+        "kul"
+      ],
+      "latitude": 3.1412,
+      "longitude": 101.6865
+    },
+    {
+      "value": "NG-LOS",
+      "label": "拉各斯",
+      "label[en]": "Lagos",
+      "country": "NG",
+      "keywords": [
+        "拉各斯",
+        "Lagos",
+        "lagesi",
+        "lgs",
+        "los"
+      ],
+      "latitude": 6.4541,
+      "longitude": 3.3947
+    },
+    {
+      "value": "NL-AMS",
+      "label": "阿姆斯特丹",
+      "label[en]": "Amsterdam",
+      "country": "NL",
+      "keywords": [
+        "阿姆斯特丹",
+        "Amsterdam",
+        "amusitedan",
+        "amstd",
+        "ams"
+      ],
+      "latitude": 52.374,
+      "longitude": 4.8897
+    },
+    {
+      "value": "NO-OSL",
+      "label": "奥斯陆",
+      "label[en]": "Oslo",
+      "country": "NO",
+      "keywords": [
+        "奥斯陆",
+        "Oslo",
+        "aosilu",
+        "asl",
+        "osl"
+      ],
+      "latitude": 59.9127,
+      "longitude": 10.7461
+    },
+    {
+      "value": "NP-KTM",
+      "label": "加德满都",
+      "label[en]": "Kathmandu",
+      "country": "NP",
+      "keywords": [
+        "加德满都",
+        "Kathmandu",
+        "jiademandou",
+        "jdmd",
+        "ktm"
+      ],
+      "latitude": 27.7017,
+      "longitude": 85.3206
+    },
+    {
+      "value": "NZ-AKL",
+      "label": "奥克兰",
+      "label[en]": "Auckland",
+      "country": "NZ",
+      "keywords": [
+        "奥克兰",
+        "Auckland",
+        "aokelan",
+        "akl"
+      ],
+      "latitude": -36.8485,
+      "longitude": 174.7635
+    },
+    {
+      "value": "NZ-WLG",
+      "label": "惠灵顿",
+      "label[en]": "Wellington",
+      "country": "NZ",
+      "keywords": [
+        "惠灵顿",
+        "Wellington",
+        "huilingdun",
+        "hld",
+        "wlg"
+      ],
+      "latitude": -41.2866,
+      "longitude": 174.7756
+    },
+    {
+      "value": "PE-LIM",
+      "label": "利马",
+      "label[en]": "Lima",
+      "country": "PE",
+      "keywords": [
+        "利马",
+        "Lima",
+        "lm",
+        "lim"
+      ],
+      "latitude": -12.0432,
+      "longitude": -77.0282
+    },
+    {
+      "value": "PH-MNL",
+      "label": "马尼拉",
+      "label[en]": "Manila",
+      "country": "PH",
+      "keywords": [
+        "马尼拉",
+        "Manila",
+        "mnl"
+      ],
+      "latitude": 14.6042,
+      "longitude": 120.9822
+    },
+    {
+      "value": "PK-ISB",
+      "label": "伊斯兰堡",
+      "label[en]": "Islamabad",
+      "country": "PK",
+      "keywords": [
+        "伊斯兰堡",
+        "Islamabad",
+        "yisilanbao",
+        "yslb",
+        "isb"
+      ],
+      "latitude": 33.7215,
+      "longitude": 73.0433
+    },
+    {
+      "value": "PK-KHI",
+      "label": "卡拉奇",
+      "label[en]": "Karachi",
+      "country": "PK",
+      "keywords": [
+        "卡拉奇",
+        "Karachi",
+        "kalaqi",
+        "klq",
+        "khi"
+      ],
+      "latitude": 24.8608,
+      "longitude": 67.0104
+    },
+    {
+      "value": "PL-WAW",
+      "label": "华沙",
+      "label[en]": "Warsaw",
+      "country": "PL",
+      "keywords": [
+        "华沙",
+        "Warsaw",
+        "huasha",
+        "hs",
+        "waw"
+      ],
+      "latitude": 52.2298,
+      "longitude": 21.0118
+    },
+    {
+      "value": "PT-LIS",
+      "label": "里斯本",
+      "label[en]": "Lisbon",
+      "country": "PT",
+      "keywords": [
+        "里斯本",
+        "Lisbon",
+        "lisiben",
+        "lsb",
+        "lis"
+      ],
+      "latitude": 38.7251,
+      "longitude": -9.1498
+    },
+    {
+      "value": "RU-LED",
+      "label": "圣彼得堡",
+      "label[en]": "Saint Petersburg",
+      "country": "RU",
+      "keywords": [
+        "圣彼得堡",
+        "Saint Petersburg",
+        "shengbidebao",
+        "sbdb",
+        "saintpetersburg",
+        "led"
+      ],
+      "latitude": 59.9386,
+      "longitude": 30.3141
+    },
+    {
+      "value": "RU-MOW",
+      "label": "莫斯科",
+      "label[en]": "Moscow",
+      "country": "RU",
+      "keywords": [
+        "莫斯科",
+        "Moscow",
+        "mosike",
+        "msk",
+        "mow"
+      ],
+      "latitude": 55.752,
+      "longitude": 37.6178
+    },
+    {
+      "value": "SA-RUH",
+      "label": "利雅得",
+      "label[en]": "Riyadh",
+      "country": "SA",
+      "keywords": [
+        "利雅得",
+        "Riyadh",
+        "liyade",
+        "lyd",
+        "ruh"
+      ],
+      "latitude": 24.6877,
+      "longitude": 46.7219
+    },
+    {
+      "value": "SE-STO",
+      "label": "斯德哥尔摩",
+      "label[en]": "Stockholm",
+      "country": "SE",
+      "keywords": [
+        "斯德哥尔摩",
+        "Stockholm",
+        "sidegeermo",
+        "sdgem",
+        "sto"
+      ],
+      "latitude": 59.3294,
+      "longitude": 18.0687
+    },
+    {
+      "value": "SG-SIN",
+      "label": "新加坡",
+      "label[en]": "Singapore",
+      "country": "SG",
+      "keywords": [
+        "新加坡",
+        "Singapore",
+        "xinjiapo",
+        "xjp",
+        "sin"
+      ],
+      "latitude": 1.2897,
+      "longitude": 103.8501
+    },
+    {
+      "value": "TH-BKK",
+      "label": "曼谷",
+      "label[en]": "Bangkok",
+      "country": "TH",
+      "keywords": [
+        "曼谷",
+        "Bangkok",
+        "mangu",
+        "mg",
+        "bkk"
+      ],
+      "latitude": 13.754,
+      "longitude": 100.5014
+    },
+    {
+      "value": "TN-TUN",
+      "label": "突尼斯",
+      "label[en]": "Tunis",
+      "country": "TN",
+      "keywords": [
+        "突尼斯",
+        "Tunis",
+        "tunisi",
+        "tns",
+        "tun"
+      ],
+      "latitude": 36.819,
+      "longitude": 10.1658
+    },
+    {
+      "value": "TR-ANK",
+      "label": "安卡拉",
+      "label[en]": "Ankara",
+      "country": "TR",
+      "keywords": [
+        "安卡拉",
+        "Ankara",
+        "ankala",
+        "akl",
+        "ank"
+      ],
+      "latitude": 39.9199,
+      "longitude": 32.8543
+    },
+    {
+      "value": "TR-IST",
+      "label": "伊斯坦布尔",
+      "label[en]": "Istanbul",
+      "country": "TR",
+      "keywords": [
+        "伊斯坦布尔",
+        "Istanbul",
+        "yisitanbuer",
+        "ystbe",
+        "ist"
+      ],
+      "latitude": 41.0138,
+      "longitude": 28.9497
+    },
+    {
+      "value": "TW-TPE",
+      "label": "台北",
+      "label[en]": "Taipei",
+      "country": "TW",
+      "keywords": [
+        "台北",
+        "Taipei",
+        "taibei",
+        "tb",
+        "tpe"
+      ],
+      "latitude": 25.0531,
+      "longitude": 121.5264
+    },
+    {
+      "value": "TZ-DAR",
+      "label": "达累斯萨拉姆",
+      "label[en]": "Dar es Salaam",
+      "country": "TZ",
+      "keywords": [
+        "达累斯萨拉姆",
+        "Dar es Salaam",
+        "daleisisalamu",
+        "dlsslm",
+        "daressalaam",
+        "dar"
+      ],
+      "latitude": -6.8235,
+      "longitude": 39.2695
+    },
+    {
+      "value": "UA-KBP",
+      "label": "基辅",
+      "label[en]": "Kyiv",
+      "country": "UA",
+      "keywords": [
+        "基辅",
+        "Kyiv",
+        "jifu",
+        "jf",
+        "kbp"
+      ],
+      "latitude": 50.4547,
+      "longitude": 30.5238
+    },
+    {
+      "value": "US-BOS",
+      "label": "波士顿",
+      "label[en]": "Boston",
+      "country": "US",
+      "keywords": [
+        "波士顿",
+        "Boston",
+        "boshidun",
+        "bsd",
+        "bos"
+      ],
+      "latitude": 42.3584,
+      "longitude": -71.0598
+    },
+    {
+      "value": "US-CHI",
+      "label": "芝加哥",
+      "label[en]": "Chicago",
+      "country": "US",
+      "keywords": [
+        "芝加哥",
+        "Chicago",
+        "zhijiage",
+        "zjg",
+        "chi"
+      ],
+      "latitude": 41.85,
+      "longitude": -87.65
+    },
+    {
+      "value": "US-DFW",
+      "label": "达拉斯",
+      "label[en]": "Dallas",
+      "country": "US",
+      "keywords": [
+        "达拉斯",
+        "Dallas",
+        "dalasi",
+        "dls",
+        "dfw"
+      ],
+      "latitude": 32.7831,
+      "longitude": -96.8067
+    },
+    {
+      "value": "US-HOU",
+      "label": "休斯敦",
+      "label[en]": "Houston",
+      "country": "US",
+      "keywords": [
+        "休斯敦",
+        "Houston",
+        "xiusidun",
+        "xsd",
+        "hou"
+      ],
+      "latitude": 29.7633,
+      "longitude": -95.3633
+    },
+    {
+      "value": "US-LAX",
+      "label": "洛杉矶",
+      "label[en]": "Los Angeles",
+      "country": "US",
+      "keywords": [
+        "洛杉矶",
+        "Los Angeles",
+        "luoshanji",
+        "lsj",
+        "losangeles",
+        "lax"
+      ],
+      "latitude": 34.0522,
+      "longitude": -118.2437
+    },
+    {
+      "value": "US-MIA",
+      "label": "迈阿密",
+      "label[en]": "Miami",
+      "country": "US",
+      "keywords": [
+        "迈阿密",
+        "Miami",
+        "maiami",
+        "mam",
+        "mia"
+      ],
+      "latitude": 25.7743,
+      "longitude": -80.1937
+    },
+    {
+      "value": "US-NYC",
+      "label": "纽约",
+      "label[en]": "New York City",
+      "country": "US",
+      "keywords": [
+        "纽约",
+        "New York City",
+        "niuyue",
+        "ny",
+        "newyorkcity",
+        "nyc"
+      ],
+      "latitude": 40.7143,
+      "longitude": -74.006
+    },
+    {
+      "value": "US-SEA",
+      "label": "西雅图",
+      "label[en]": "Seattle",
+      "country": "US",
+      "keywords": [
+        "西雅图",
+        "Seattle",
+        "xiyatu",
+        "xyt",
+        "sea"
+      ],
+      "latitude": 47.6062,
+      "longitude": -122.3321
+    },
+    {
+      "value": "US-SFO",
+      "label": "旧金山",
+      "label[en]": "San Francisco",
+      "country": "US",
+      "keywords": [
+        "旧金山",
+        "San Francisco",
+        "jiujinshan",
+        "jjs",
+        "sanfrancisco",
+        "sfo"
+      ],
+      "latitude": 37.7749,
+      "longitude": -122.4194
+    },
+    {
+      "value": "US-WAS",
+      "label": "华盛顿",
+      "label[en]": "Washington, D.C.",
+      "country": "US",
+      "keywords": [
+        "华盛顿",
+        "Washington, D.C.",
+        "huashengdun",
+        "hsd",
+        "washington,dc",
+        "was"
+      ],
+      "latitude": 38.8951,
+      "longitude": -77.0364
+    },
+    {
+      "value": "UZ-TAS",
+      "label": "塔什干",
+      "label[en]": "Tashkent",
+      "country": "UZ",
+      "keywords": [
+        "塔什干",
+        "Tashkent",
+        "tashengan",
+        "tsg",
+        "tas"
+      ],
+      "latitude": 41.2647,
+      "longitude": 69.2163
+    },
+    {
+      "value": "VN-HAN",
+      "label": "河内",
+      "label[en]": "Hanoi",
+      "country": "VN",
+      "keywords": [
+        "河内",
+        "Hanoi",
+        "henei",
+        "hn",
+        "han"
+      ],
+      "latitude": 21.0245,
+      "longitude": 105.8412
+    },
+    {
+      "value": "VN-SGN",
+      "label": "胡志明市",
+      "label[en]": "Ho Chi Minh City",
+      "country": "VN",
+      "keywords": [
+        "胡志明市",
+        "Ho Chi Minh City",
+        "huzhimingshi",
+        "hzms",
+        "hochiminhcity",
+        "sgn"
+      ],
+      "latitude": 10.823,
+      "longitude": 106.6296
+    },
+    {
+      "value": "ZA-CPT",
+      "label": "开普敦",
+      "label[en]": "Cape Town",
+      "country": "ZA",
+      "keywords": [
+        "开普敦",
+        "Cape Town",
+        "kaipudun",
+        "kpd",
+        "capetown",
+        "cpt"
+      ],
+      "latitude": -33.9258,
+      "longitude": 18.4232
+    },
+    {
+      "value": "ZA-JNB",
+      "label": "约翰内斯堡",
+      "label[en]": "Johannesburg",
+      "country": "ZA",
+      "keywords": [
+        "约翰内斯堡",
+        "Johannesburg",
+        "yuehanneisibao",
+        "yhnsb",
+        "jnb"
+      ],
+      "latitude": -26.2023,
+      "longitude": 28.0436
+    }
+  ]
+}

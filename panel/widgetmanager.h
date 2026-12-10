@@ -77,6 +77,9 @@ public:
     // 组件是否声明 requiresNetwork（首次添加时的网络同意门控判定）；
     // 未声明或 manifest 值非 JSON bool 一律返回 false
     Q_INVOKABLE bool widgetRequiresNetwork(const QString &widgetId) const;
+    // 组件是否声明 requiresLocation（首次添加时的位置授权门控判定）；
+    // 语义同 requiresNetwork：未声明或 manifest 值非 JSON bool 一律 false
+    Q_INVOKABLE bool widgetRequiresLocation(const QString &widgetId) const;
     Q_INVOKABLE QVariantMap instanceConfig(const QString &instanceId) const;
     Q_INVOKABLE bool saveInstanceConfig(const QString &instanceId, const QVariantMap &values);
     // 收集其它实例 dials 配置中已使用的时区 id（世界时间跨实例地区唯一性用）
@@ -135,4 +138,6 @@ private:
     // 各组件是否声明 requiresNetwork（key 为 widgetId），与 m_widgetActions
     // 同步重建（requiresNetwork 只作门控判定，不进 WidgetInfo）
     QHash<QString, bool> m_widgetRequiresNetwork;
+    // 各组件是否声明 requiresLocation（key 为 widgetId），与上面两个 map 同步重建
+    QHash<QString, bool> m_widgetRequiresLocation;
 };

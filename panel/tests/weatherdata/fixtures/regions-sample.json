@@ -1,0 +1,54 @@
+{
+    "version": 1,
+    "metadata": {
+        "generatedBy": "fixture",
+        "default": "auto"
+    },
+    "options": [
+        {
+            "value": "auto",
+            "label": "自动定位",
+            "label[en]": "Automatic",
+            "keywords": ["zidong", "auto"]
+        },
+        {
+            "value": "CN-110000",
+            "label": "北京",
+            "label[en]": "Beijing",
+            "country": "CN",
+            "keywords": ["北京", "beijing", "bj", "北京市"],
+            "latitude": 39.9042,
+            "longitude": 116.4074
+        },
+        {
+            "value": "US-NYC",
+            "label": "纽约",
+            "label[en]": "New York",
+            "country": "US",
+            "keywords": ["纽约", "new york", "nyc"],
+            "latitude": 40.7143,
+            "longitude": -74.006
+        },
+        {
+            "value": "BAD-COORD",
+            "label": "坏坐标",
+            "latitude": 200,
+            "longitude": 500
+        },
+        {
+            "value": "",
+            "label": "空 ID",
+            "latitude": 1,
+            "longitude": 1
+        },
+        {
+            "value": "NO-LABEL",
+            "latitude": 1,
+            "longitude": 1
+        },
+        {
+            "value": "NO-COORD",
+            "label": "缺坐标"
+        }
+    ]
+}

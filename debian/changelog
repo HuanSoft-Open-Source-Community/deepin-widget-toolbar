@@ -1,3 +1,23 @@
+deepin-widget-toolbar (0.3.0.0) unstable; urgency=medium
+
+  * feat(widget): add a weather card with three sizes, Open-Meteo data, a
+    GeoClue2-backed location proxy and a regex-searchable 440-entry region
+    library
+  * feat(add): ask for location consent before the network notice on first
+    add and keep adding with a Beijing fallback when location is declined
+  * feat(settings): support searchable enum options, with options loaded from
+    a per-widget optionsFile and matched case-insensitively
+  * feat(api): bump the host API to 1.13 with Location, settingOption,
+    SettingsSearch, requiresLocation, searchable and optionsFile
+  * feat(packaging): ship the GeoClue2 drop-in that whitelists the shell,
+    depend on geoclue-2.0 and reload geoclue after install
+  * docs: document the weather widget, location consent and the dde-shell
+    plugin boundary in English, Simplified Chinese and Classical Chinese
+  * i18n: collect and translate the new weather, location and region-search
+    strings
+
+ -- 燕戏竹林 <yxzl666xx@outlook.com>  Tue, 08 Dec 2026 21:36:00 +0800
+
 deepin-widget-toolbar (0.2.0.0) unstable; urgency=medium
 
   * feat(widget): add app launcher widget with five sizes, a three-level app

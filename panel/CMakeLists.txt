@@ -22,6 +22,8 @@ add_library(ds-widget-toolbar SHARED
     widgetpackage.h
     widgetschema.cpp
     widgetschema.h
+    settingssearch.cpp
+    settingssearch.h
     sysfsreader.cpp
     sysfsreader.h
     nvmlhelper.cpp
@@ -44,6 +46,12 @@ add_library(ds-widget-toolbar SHARED
     fileio.h
     network.cpp
     network.h
+    geoclueagent.cpp
+    geoclueagent.h
+    geoclueclient.cpp
+    geoclueclient.h
+    location.cpp
+    location.h
     clocktime.cpp
     clocktime.h
     lyricssource.cpp
@@ -95,6 +103,15 @@ endif()
 
 dtk_add_config_meta_files(APPID "org.deepin.dde.shell" FILES configs/org.deepin.ds.widgettoolbar.json)
 
+# GeoClue2 drop-in 配置：把 dde-shell 加入 Agent 白名单并允许本宿主读取位置。
+# 安装到 /etc 而非改写发行版自带的 /etc/geoclue/geoclue.conf，升级/卸载
+# geoclue 包时不会互相覆盖。缺少本文件时 AddAgent 会返回 AccessDenied，
+# GeoClueClient 会给出明确告警并按失败退避处理（不会刷请求）。
+include(GNUInstallDirs)
+install(FILES configs/50-deepin-widgettoolbar.conf
+        DESTINATION "${CMAKE_INSTALL_FULL_SYSCONFDIR}/geoclue/conf.d"
+        COMPONENT Runtime)
+
 # 应用版本单一来源：把工程的 PROJECT_VERSION 编译进来，关于对话框由
 # Panel.appVersion 读取，不再在 QML 里手写常量（此前三处版本号靠人工同步，
 # 漏改只能靠 build-deb.sh 的自检事后提醒）。
@@ -102,3 +119,18 @@ target_compile_definitions(ds-widget-toolbar PRIVATE WIDGETTOOLBAR_VERSION="${PR
 
 ds_install_package(PACKAGE org.deepin.ds.widgettoolbar TARGET ds-widget-toolbar)
 ds_handle_package_translation(PACKAGE org.deepin.ds.widgettoolbar)
+
+# 单元测试受 BUILD_TESTING 门控（发布构建默认关闭，不编译也不安装测试）。
+# 这里显式 enable_testing()，让只打开本目录开关时也能直接
+# `ctest --test-dir build/panel` 运行；根目录若也启用了测试（见根
+# CMakeLists 的 option），两者叠加是幂等的。
+if(BUILD_TESTING)
+    enable_testing()
+    add_subdirectory(tests/addflow)
+    add_subdirectory(tests/location)
+    add_subdirectory(tests/weatherdata)
+    add_subdirectory(tests/regions)
+    add_subdirectory(tests/settingssearch)
+    add_subdirectory(tests/widgetschema)
+    add_subdirectory(tests/lifecycle)
+endif()

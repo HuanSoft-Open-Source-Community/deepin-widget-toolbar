@@ -16,6 +16,9 @@
 #include <QFileInfo>
 #include <QQuickWindow>
 #include <QUrl>
+#include <QVariantList>
+
+#include <cmath>
 
 WidgetHost::WidgetHost(WidgetManager *manager, QObject *parent)
     : QObject(parent)
@@ -53,6 +56,106 @@ bool WidgetHost::saveConfig(const QString &instanceId, const QVariantMap &values
     }
 
     return m_manager->saveInstanceConfig(instanceId, sanitized);
+}
+
+// 与设置面板同源：都走 manager 的 widgetSettingsSchema（其 enum 选项
+// 已在 parseSettingsSchema 阶段从 optionsFile 加载并本地化）。settingOption
+// 与 settingOptions 共用本函数，避免两处对 key 的解析出现分歧。
+namespace {
+QVariantMap settingsEntry(const WidgetManager *manager,
+                          const QString &instanceId,
+                          const QString &key)
+{
+    if (!manager || instanceId.isEmpty() || key.isEmpty())
+        return {};
+
+    const QString widgetId = manager->instanceWidgetId(instanceId);
+    if (widgetId.isEmpty())
+        return {};
+
+    const QVariantList schema = manager->widgetSettingsSchema(widgetId);
+    for (const QVariant &entryVar : schema) {
+        const QVariantMap candidate = entryVar.toMap();
+        if (candidate.value(QStringLiteral("key")).toString() == key)
+            return candidate;
+    }
+    return {};
+}
+} // namespace
+
+QVariantList WidgetHost::settingOptions(const QString &instanceId, const QString &key) const
+{
+    const QVariantMap entry = settingsEntry(m_manager, instanceId, key);
+    if (entry.isEmpty() || entry.value(QStringLiteral("type")).toString() != QLatin1String("enum"))
+        return {};
+    return entry.value(QStringLiteral("options")).toList();
+}
+
+QVariantMap WidgetHost::settingOption(const QString &instanceId, const QString &key) const
+{
+    QVariantMap result;
+    const QVariantMap entry = settingsEntry(m_manager, instanceId, key);
+    if (entry.isEmpty() || entry.value(QStringLiteral("type")).toString() != QLatin1String("enum"))
+        return result;
+
+    const QVariantList options = entry.value(QStringLiteral("options")).toList();
+    if (options.isEmpty())
+        return result;
+
+    const QVariantMap values = m_manager->instanceConfig(instanceId);
+    const QVariant current = values.contains(key)
+        ? values.value(key)
+        : entry.value(QStringLiteral("default"));
+
+    // 当前值找不到对应选项（非法/旧版本残留）返回空 map，由调用方回退默认值。
+    // 匹配规则与设置面板共用 WidgetSchema::selectedOption（类型优先、字符串
+    // 表示兜底），避免两处对数值/空串选项的判断不一致。
+    const QVariantMap selected = WidgetSchema::selectedOption(options, current);
+    if (selected.isEmpty())
+        return result;
+
+    const QVariant value = selected.value(QStringLiteral("value"));
+    result.insert(QStringLiteral("value"), value);
+
+    QString label = selected.value(QStringLiteral("label")).toString();
+    if (label.isEmpty())
+        label = value.toString();
+    result.insert(QStringLiteral("label"), label);
+
+    // 英文标签：天气地区列表用它做跨语言展示/搜索；没有 label[en] 时
+    // 回退当前本地化标签，保证字段始终存在。
+    QString englishLabel = selected.value(QStringLiteral("label[en]")).toString();
+    if (englishLabel.isEmpty())
+        englishLabel = label;
+    result.insert(QStringLiteral("label[en]"), englishLabel);
+
+    const QVariant keywordsVar = selected.value(QStringLiteral("keywords"));
+    if (keywordsVar.typeId() == QMetaType::QStringList) {
+        result.insert(QStringLiteral("keywords"), keywordsVar.toStringList());
+    } else {
+        QStringList keywords;
+        const QVariantList keywordList = keywordsVar.toList();
+        for (const QVariant &keyword : keywordList) {
+            const QString text = keyword.toString();
+            if (!text.isEmpty())
+                keywords.append(text);
+        }
+        result.insert(QStringLiteral("keywords"), keywords);
+    }
+
+    // 坐标字段始终存在：有合法坐标时给 double，否则给无效 QVariant
+    //（QML 侧为 undefined），避免调用方把缺失坐标当成 0,0。
+    for (const char *coordinate : {"latitude", "longitude"}) {
+        const QString name = QLatin1String(coordinate);
+        bool ok = false;
+        const double number = selected.value(name).toDouble(&ok);
+        if (ok && std::isfinite(number))
+            result.insert(name, number);
+        else
+            result.insert(name, QVariant());
+    }
+
+    return result;
 }
 
 QStringList WidgetHost::usedZones(const QString &excludingInstanceId)

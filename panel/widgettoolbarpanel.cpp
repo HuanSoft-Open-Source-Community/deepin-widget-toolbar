@@ -11,10 +11,12 @@
 #include "audiovisualizer.h"
 #include "clocktime.h"
 #include "fileio.h"
+#include "location.h"
 #include "lyricssource.h"
 #include "mediaplayer.h"
 #include "mediaplayerregistry.h"
 #include "network.h"
+#include "settingssearch.h"
 #include "systeminfo.h"
 #include "timezones.h"
 #include "widgethost.h"
@@ -105,6 +107,14 @@ bool WidgetToolbarPanel::init()
     // 图标经 image provider（dwtappicon）与 dde-shell 同源渲染。
     qmlRegisterSingletonInstance("org.deepin.widgettoolbar", 1, 0, "DesktopApps",
                                  new DesktopApps(this));
+    // 位置服务代理：小组件经 Location 单例取当前位置。默认未授权时 refresh()
+    // 直接返回 permission-denied，不会触碰系统总线；授权标记由下方 DConfig 同步。
+    m_location = new Location(this);
+    qmlRegisterSingletonInstance("org.deepin.widgettoolbar", 1, 0, "Location", m_location);
+    // 设置项搜索代理：大列表 enum（如天气地区）的搜索对话框用它校验正则并
+    // 过滤选项；与 WidgetHost.settingOption 返回的同一份选项数据配合。
+    qmlRegisterSingletonInstance("org.deepin.widgettoolbar", 1, 0, "SettingsSearch",
+                                 new SettingsSearch(this));
 
     // 读取持久化状态（默认显示 + 默认置顶，Vista 侧栏风格）
     m_config = DConfig::create("org.deepin.dde.shell", "org.deepin.ds.widgettoolbar");
@@ -114,10 +124,26 @@ bool WidgetToolbarPanel::init()
         m_cardTransparent = m_config->value("cardTransparent", false).toBool();
         m_showCardNames = m_config->value("showCardNames", true).toBool();
         m_networkConsentGranted = m_config->value("networkConsentGranted", false).toBool();
+        m_locationConsentGranted = m_config->value("locationConsentGranted", false).toBool();
+        m_locationConsentPrompted = m_config->value("locationConsentPrompted", false).toBool();
     } else {
         qWarning() << "DConfig invalid, use defaults (visible=true, pinned=true,"
                       " cardTransparent=false, showCardNames=true,"
-                      " networkConsentGranted=false)";
+                      " networkConsentGranted=false, locationConsentGranted=false,"
+                      " locationConsentPrompted=false)";
+    }
+
+    // 位置授权归一化：granted 一旦为真即视为授权弹窗已展示过（兼容只写 granted
+    // 的旧配置或外部工具写入），并同步给 Location 单例——Location 仅在用户授权后
+    // 才允许发起 GeoClue 请求。
+    if (m_locationConsentGranted && !m_locationConsentPrompted) {
+        m_locationConsentPrompted = true;
+        if (m_config && m_config->isValid()) {
+            m_config->setValue("locationConsentPrompted", true);
+        }
+    }
+    if (m_location) {
+        m_location->setAllowed(m_locationConsentGranted);
     }
 
     // 调试模式：缺省关闭，只有开启时 DebugLogger 才向磁盘写日志（见 debuglogger.cpp）。
@@ -129,6 +155,31 @@ bool WidgetToolbarPanel::init()
     if (m_config) {
         // 开关经 QML/外部工具改动后即时生效，无需重启面板
         connect(m_config, &DConfig::valueChanged, this, [this](const QString &key) {
+            // 位置授权：外部（控制中心/命令行）改动配置时同步属性与 Location，
+            // 与 QML setter 走同一条归一化规则（granted 蕴含 prompted）。
+            if (key == QLatin1String("locationConsentGranted")) {
+                const bool granted = m_config->value(key, false).toBool();
+                if (m_locationConsentGranted == granted)
+                    return;
+                m_locationConsentGranted = granted;
+                if (granted && !m_locationConsentPrompted) {
+                    m_locationConsentPrompted = true;
+                    m_config->setValue("locationConsentPrompted", true);
+                    Q_EMIT locationConsentPromptedChanged(true);
+                }
+                if (m_location)
+                    m_location->setAllowed(granted);
+                Q_EMIT locationConsentGrantedChanged(granted);
+                return;
+            }
+            if (key == QLatin1String("locationConsentPrompted")) {
+                const bool prompted = m_config->value(key, false).toBool();
+                if (m_locationConsentPrompted != prompted) {
+                    m_locationConsentPrompted = prompted;
+                    Q_EMIT locationConsentPromptedChanged(prompted);
+                }
+                return;
+            }
             if (key != QLatin1String("debugMode"))
                 return;
             const bool enabled = m_config->value(key, false).toBool();
@@ -409,6 +460,50 @@ void WidgetToolbarPanel::setNetworkConsentGranted(bool granted)
     }
     DEBUG_LOG(panel, QStringLiteral("networkConsentGranted -> %1").arg(granted));
     Q_EMIT networkConsentGrantedChanged(granted);
+}
+
+bool WidgetToolbarPanel::locationConsentGranted() const
+{
+    return m_locationConsentGranted;
+}
+
+void WidgetToolbarPanel::setLocationConsentGranted(bool granted)
+{
+    if (m_locationConsentGranted == granted) {
+        return;
+    }
+    m_locationConsentGranted = granted;
+    if (m_config && m_config->isValid()) {
+        m_config->setValue("locationConsentGranted", granted);
+    }
+    // 授权即代表授权弹窗已经展示过：拒绝/同意都算"问过了"，避免每次添加
+    // 声明 requiresLocation 的组件都重复打扰。
+    if (granted && !m_locationConsentPrompted) {
+        setLocationConsentPrompted(true);
+    }
+    if (m_location) {
+        m_location->setAllowed(granted);
+    }
+    DEBUG_LOG(panel, QStringLiteral("locationConsentGranted -> %1").arg(granted));
+    Q_EMIT locationConsentGrantedChanged(granted);
+}
+
+bool WidgetToolbarPanel::locationConsentPrompted() const
+{
+    return m_locationConsentPrompted;
+}
+
+void WidgetToolbarPanel::setLocationConsentPrompted(bool prompted)
+{
+    if (m_locationConsentPrompted == prompted) {
+        return;
+    }
+    m_locationConsentPrompted = prompted;
+    if (m_config && m_config->isValid()) {
+        m_config->setValue("locationConsentPrompted", prompted);
+    }
+    DEBUG_LOG(panel, QStringLiteral("locationConsentPrompted -> %1").arg(prompted));
+    Q_EMIT locationConsentPromptedChanged(prompted);
 }
 
 void WidgetToolbarPanel::toggle()

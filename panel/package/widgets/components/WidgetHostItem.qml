@@ -92,6 +92,73 @@ Item {
         NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
     }
 
+    // ===== 尺寸切换的果冻弹性（附加脉冲，不改几何） =====
+    // 几何本身仍由上面 width/height 的 220ms OutCubic 精确插值到目标槽位：没有
+    // 向外过冲 ⇒ root.clip 不会裁到卡片本体，卡片也绝不会在动画期间压住相邻卡。
+    // "果冻"感来自卡片渲染盒 cardBox 的**纯向内**缩放脉冲：scale 只在
+    // [1 - 峰值, 1] 之间往返，峰值 2%（需求上限），从 1.0 出发并严格回到 1.0。
+    // 只做变换、不动任何 width/height ⇒ 不引入逐帧 JS 布局，卡片内部几何依旧
+    // 只由那段几何缓动驱动（逐帧重排的只有既有的 220ms 缓动本身）。
+    // 刻意不用 SpringAnimation：弹簧必然越过 1.0（scale > 1），会被 root.clip
+    // 裁掉边缘、并在动画期间覆盖到相邻卡片上——正是需求要避免的两件事。
+    property real jellyScale: 1.0
+    // 首帧/创建期不播：只有创建完成后的 cols/rows 变化才算一次"尺寸切换"。
+    property bool jellyArmed: false
+    // 尊重系统"DTK 动画效果"开关（DConfig org.deepin.dtk.preference 的
+    // enableDtkAnimations，QML 侧即 DTK.hasAnimation）：关闭时把附加脉冲收敛成
+    // 180ms 单次轻微内收；几何过渡与既有行为不变——只收敛装饰性动效，不吞掉
+    // 尺寸切换的反馈。宿主也可直接覆写 reduceMotion（例如给小尺寸卡片单独关）。
+    property bool reduceMotion: !DTK.hasAnimation
+    readonly property real jellyPeak: root.reduceMotion ? 0.012 : 0.02
+    readonly property real jellySecondDip: root.reduceMotion ? 0.0 : 0.006
+
+    SequentialAnimation {
+        id: jellyPulse
+        // 1) 快速内收蓄力：此刻几何正高速变化，卡片内容先滞后一点。
+        NumberAnimation {
+            target: root; property: "jellyScale"
+            from: 1.0; to: 1.0 - root.jellyPeak
+            duration: root.reduceMotion ? 70 : 60
+            easing.type: Easing.OutQuad
+        }
+        // 2) 弹回 1.0：回弹到"贴合槽位"，不向 1.0 之外越界。
+        NumberAnimation {
+            target: root; property: "jellyScale"
+            from: 1.0 - root.jellyPeak; to: 1.0
+            duration: root.reduceMotion ? 110 : 100
+            easing.type: Easing.OutCubic
+        }
+        // 3) 二次轻内收：弹性余韵；reduced 档幅度为 0（时长也为 0，不占总时长）。
+        NumberAnimation {
+            target: root; property: "jellyScale"
+            from: 1.0; to: 1.0 - root.jellySecondDip
+            duration: root.reduceMotion ? 0 : 45
+            easing.type: Easing.InOutSine
+        }
+        // 4) 严格归位到 1.0：无论从哪一段被 restart()，脉冲都从 1.0 重新开始，
+        //    不会把 scale 停在非 1 值上（也就不会留下永久缩小的卡片）。
+        NumberAnimation {
+            target: root; property: "jellyScale"
+            from: 1.0 - root.jellySecondDip; to: 1.0
+            duration: root.reduceMotion ? 0 : 55
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    // 只由"本卡片真的换了尺寸"触发：cols/rows 是 main.qml 委托里随 layoutVersion
+    // 重估的绑定，布局刷新但尺寸不变的场合（整理/让位/初始化）不会变化，因此不会
+    // 误播。同一次切换里两个信号可能都发（1×1↔2×2↔4×4），restart 保证只播一次。
+    onColsChanged: root.playSizeJelly()
+    onRowsChanged: root.playSizeJelly()
+
+    function playSizeJelly() {
+        if (!root.jellyArmed || root.width <= 0 || root.height <= 0)
+            return
+        jellyPulse.restart()
+    }
+
+    Component.onCompleted: root.jellyArmed = true
+
     // 卡片实际渲染框：满列宽、顶对齐，槽底那条留给名称。
     // 宽度在任何开关状态下都等于槽宽（不缩放）——各卡片左右边缘始终与列对齐，
     // 名称的开销只从高度上取：格高增量承担大部分，卡片自己只让出 4px。
@@ -99,21 +166,32 @@ Item {
     // 绑定宿主的**动画几何**（root.width/height，Behavior 每帧驱动其变化），
     // 于是尺寸切换时卡片背景与内部内容整段缓动缩放，而非单帧跳终值；
     // 名称条高度在动画全程恒为 cardLabelHeight，落点随卡片下缘平滑移动。
+    // 另外叠加纯向内的缩放脉冲（scale = jellyScale，峰值 2%）：只影响这一段卡片
+    // 的渲染，且恒定 ≤ 1.0，故不会越出槽位；名称条以未缩放的定位矩形为锚点，
+    // 不会跟着脉冲抖动。
     Item {
         id: cardBox
         x: 0
         y: 0
         width: root.width
         height: Math.max(0, root.height - root.cardLabelHeight)
+        scale: root.jellyScale
     }
 
     // 小组件渲染入口（qrc 或本地文件），由宿主按 widgetId 解析。
     // 面板隐藏时卸载小组件对象树（释放 QML 对象与纹理内存），
     // 显示时异步重建；各小组件 Component.onDestruction 已实现
     // 采集/监控清理（setActive(false)/releaseMonitor 等）。
+    // 必须是 cardBox 的子项并 anchors.fill: parent：anchors 只对齐几何、不继承
+    // transform，若把本 Loader 留在 root 下（对齐 cardBox），cardBox 的缩放脉冲
+    // 只会缩一个空盒子，卡片实际渲染不会动。作为子项后 cardBox 的 scale 才真正
+    // 作用在小组件画面上；事件层与名称条仍是 root 的子项，命中区域与文字不缩放。
     Loader {
         id: widgetLoader
-        anchors.fill: cardBox
+        // 显式挂到 cardBox 下（QML 里声明位置不改变父子关系，必须给 parent），
+        // 这样 cardBox 的缩放脉冲才会作用到小组件画面上。
+        parent: cardBox
+        anchors.fill: parent
         active: Panel.visible
         asynchronous: true
         source: Panel.widgetManager.entryUrl(Panel.widgetManager.instanceWidgetId(root.instanceId))

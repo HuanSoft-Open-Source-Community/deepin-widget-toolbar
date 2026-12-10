@@ -71,6 +71,10 @@ case "$1" in
 esac
 
 if [ "$1" = "purge" ]; then
+    # 位置授权（locationConsentGranted/locationConsentPrompted）由 debian/prerm
+    # 在文件删除前撤销：prerm 覆盖 remove 与 purge 两种调用，包含多用户会话。
+    # 到这里 DConfig 描述文件已经随包删除，再 reset 只会得到
+    # "Non-existent configure item"，所以这里不重复触碰，只清理用户数据。
     purge_user_data
 fi
 

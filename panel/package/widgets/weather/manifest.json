@@ -1,0 +1,118 @@
+{
+  "id": "weather",
+  "name": "Weather",
+  "name[zh_CN]": "天气",
+  "description": "Current weather and 7-day forecast (weather data by Open-Meteo.com, CC BY 4.0; region data by GeoNames / Open-Meteo Geocoding, CC BY 4.0, and Administrative-divisions-of-China, MIT)",
+  "description[zh_CN]": "当前天气与近 7 日预报（天气数据来自 Open-Meteo.com，CC BY 4.0；地区数据来自 GeoNames / Open-Meteo Geocoding，CC BY 4.0，以及 Administrative-divisions-of-China，MIT）",
+  "version": "1.0.0",
+  "apiVersion": "1.13",
+  "author": "deepin-widget-toolbar",
+  "icon": "weather",
+  "runtime": "qml",
+  "entry": "main.qml",
+  "builtin": true,
+  "requiresNetwork": true,
+  "requiresLocation": true,
+  "defaultSize": {
+    "cols": 2,
+    "rows": 2
+  },
+  "sizes": [
+    {
+      "cols": 2,
+      "rows": 2
+    },
+    {
+      "cols": 4,
+      "rows": 2
+    },
+    {
+      "cols": 4,
+      "rows": 4
+    }
+  ],
+  "actions": [
+    {
+      "id": "refresh",
+      "label": "Refresh",
+      "label[zh_CN]": "刷新"
+    }
+  ],
+  "settings": [
+    {
+      "key": "region",
+      "type": "enum",
+      "label": "Region",
+      "label[zh_CN]": "地区",
+      "default": "auto",
+      "searchable": true,
+      "optionsFile": "regions.json",
+      "options": [
+        {
+          "value": "auto",
+          "label": "Automatic (GeoClue2)",
+          "label[zh_CN]": "自动定位",
+          "keywords": [
+            "auto",
+            "location",
+            "自动",
+            "定位",
+            "当前位置"
+          ]
+        },
+        {
+          "value": "CN-110000",
+          "label": "北京",
+          "label[en]": "Beijing",
+          "keywords": [
+            "beijing",
+            "bj",
+            "北京"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "backgroundColor",
+      "type": "color",
+      "label": "Background color",
+      "label[zh_CN]": "背景颜色",
+      "default": "#ffe8f3ff",
+      "options": [
+        {
+          "value": "#ffe8f3ff",
+          "label": "Default",
+          "label[zh_CN]": "默认"
+        }
+      ]
+    },
+    {
+      "key": "textColor",
+      "type": "color",
+      "label": "Text color",
+      "label[zh_CN]": "文字颜色",
+      "default": "#13324b",
+      "options": [
+        {
+          "value": "#13324b",
+          "label": "Default",
+          "label[zh_CN]": "默认"
+        }
+      ]
+    },
+    {
+      "key": "accentColor",
+      "type": "color",
+      "label": "Accent color",
+      "label[zh_CN]": "强调色",
+      "default": "#a04708",
+      "options": [
+        {
+          "value": "#a04708",
+          "label": "Default",
+          "label[zh_CN]": "默认"
+        }
+      ]
+    }
+  ]
+}

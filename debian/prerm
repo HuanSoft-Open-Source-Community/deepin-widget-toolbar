@@ -1,0 +1,374 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 UnionTech Software Technology Co., Ltd.
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# 卸载/清除前撤销位置授权（best-effort，绝不阻断 dpkg）。
+#
+# 背景：locationConsentGranted / locationConsentPrompted 是每用户持久化在
+# DConfig 里的。只删除 .deb 文件不会重置它们，重装后天气卡片会以为用户
+# 已经做过选择而不再弹位置授权框。本脚本在 remove/purge 前，对这台机器上
+# 每个 active 图形会话的用户分别执行 dde-dconfig reset 并复查两个键；
+# upgrade 不撤销（升级不应重新骚扰已授权用户）。
+#
+# 约束：
+#  - dpkg 维护脚本通常以 root 运行且没有 SUDO_USER，因此会合并
+#    SUDO_USER / PKEXEC_UID / loginctl 里的 active 图形会话（按 uid 去重）；
+#    某个用户失败只告警并继续下一个，最后 exit 0。
+#  - 不以 root 身份写 DConfig：每个用户都用 runuser（或 su）切换，并显式
+#    给出 XDG_RUNTIME_DIR 与 DBUS_SESSION_BUS_ADDRESS。
+#  - 找不到任何用户会话时明确说明“未撤销”，并提示运行 uninstall.sh 或
+#    手动 reset；任何失败都不能让 dpkg 半卸载。
+#
+# 手工验证（以桌面用户身份）：
+#   dde-dconfig get -a org.deepin.dde.shell -r org.deepin.ds.widgettoolbar \
+#       -k locationConsentGranted
+
+APPID="org.deepin.dde.shell"
+RESOURCE="org.deepin.ds.widgettoolbar"
+CONSENT_KEYS="locationConsentGranted locationConsentPrompted"
+# 会话运行时目录根；默认 /run/user。允许测试/容器布局覆盖，dpkg 场景始终是默认值。
+RUNTIME_BASE="${WIDGETTOOLBAR_SESSION_RUNTIME_BASE:-/run/user}"
+
+warn() {
+    printf 'deepin-widget-toolbar: %s\n' "$*" >&2
+}
+
+note() {
+    printf 'deepin-widget-toolbar: %s\n' "$*"
+}
+
+# 打印可直接复制执行的人工撤销命令（含用户会话环境）。
+manual_commands() {
+    manual_user="$1"
+    manual_uid="$2"
+    warn "location consent was NOT reliably revoked for '${manual_user}'."
+    warn "log in as '${manual_user}' and run:"
+    for manual_key in ${CONSENT_KEYS}; do
+        warn "  runuser -u ${manual_user} -- env XDG_RUNTIME_DIR=${RUNTIME_BASE}/${manual_uid} DBUS_SESSION_BUS_ADDRESS=unix:path=${RUNTIME_BASE}/${manual_uid}/bus dde-dconfig reset -a ${APPID} -r ${RESOURCE} -k ${manual_key}"
+    done
+}
+
+# 输出所有候选用户的 "user uid"（每行一个，uid 去重）。
+# root 场景会合并 sudo/pkexec 调用者与 loginctl 的全部 active 图形会话；
+# 普通用户手动执行时只处理自己（没有权限切换别的用户）。
+list_session_users() {
+    listed_euid="$(id -u 2>/dev/null || true)"
+    [ -n "${listed_euid}" ] || return 0
+    listed_seen=" "
+
+    if [ "${listed_euid}" != "0" ]; then
+        listed_self="$(id -un 2>/dev/null || true)"
+        if [ -n "${listed_self}" ]; then
+            printf '%s %s\n' "${listed_self}" "${listed_euid}"
+        fi
+        return 0
+    fi
+
+    # sudo apt remove / pkexec 安装器：真实调用者优先。
+    if [ -n "${SUDO_USER:-}" ] && [ "${SUDO_USER}" != "root" ]; then
+        listed_uid="$(id -u "${SUDO_USER}" 2>/dev/null || true)"
+        if [ -n "${listed_uid}" ] && [ "${listed_uid}" != "0" ]; then
+            printf '%s %s\n' "${SUDO_USER}" "${listed_uid}"
+            listed_seen="${listed_seen}${listed_uid} "
+        fi
+    fi
+    if [ -n "${PKEXEC_UID:-}" ] && [ "${PKEXEC_UID}" != "0" ]; then
+        listed_line="$(getent passwd "${PKEXEC_UID}" 2>/dev/null || true)"
+        if [ -n "${listed_line}" ]; then
+            listed_name="${listed_line%%:*}"
+            listed_uid="$(id -u "${listed_name}" 2>/dev/null || true)"
+            if [ -n "${listed_name}" ] && [ -n "${listed_uid}" ] && [ "${listed_uid}" != "0" ]; then
+                case "${listed_seen}" in
+                    *" ${listed_uid} "*) ;;
+                    *)
+                        printf '%s %s\n' "${listed_name}" "${listed_uid}"
+                        listed_seen="${listed_seen}${listed_uid} "
+                        ;;
+                esac
+            fi
+        fi
+    fi
+
+    # dpkg 的常规路径：遍历 active 的本地图形会话（多用户桌面逐个处理）。
+    if command -v loginctl >/dev/null 2>&1; then
+        listed_sessions="$(loginctl list-sessions --no-legend 2>/dev/null)"
+        listed_ls_rc=$?
+        if [ "${listed_ls_rc}" -eq 0 ]; then
+            listed_found=0
+            while read -r listed_sid listed_uid listed_user listed_rest; do
+                case "${listed_sid}" in
+                    ''|*[!0-9]*) continue ;;
+                esac
+                case "${listed_uid}" in
+                    ''|*[!0-9]*) continue ;;
+                esac
+                listed_active=""
+                listed_type=""
+                listed_remote=""
+                listed_prop_user=""
+                listed_info="$(loginctl show-session "${listed_sid}" \
+                    -p Active -p Type -p Remote -p User 2>/dev/null || true)"
+                while IFS='=' read -r listed_key listed_value; do
+                    case "${listed_key}" in
+                        Active) listed_active="${listed_value}" ;;
+                        Type) listed_type="${listed_value}" ;;
+                        Remote) listed_remote="${listed_value}" ;;
+                        User) listed_prop_user="${listed_value}" ;;
+                    esac
+                done <<EOF
+${listed_info}
+EOF
+                # list-sessions 的列随 systemd 版本变化：能取到属性就严格
+                # 筛 active 图形/本地会话；取不到时按图形会话保守处理，
+                # 宁可多撤一个无关用户的空授权，也不漏掉真正用过的用户。
+                if [ -n "${listed_active}" ] && [ "${listed_active}" != "yes" ] \
+                    && [ "${listed_active}" != "active" ]; then
+                    continue
+                fi
+                if [ -n "${listed_type}" ]; then
+                    case "${listed_type}" in
+                        x11|wayland) ;;
+                        *) continue ;;
+                    esac
+                fi
+                # 旧 systemd 可能没有 Remote 属性；只有明确 remote=yes 才跳过。
+                [ "${listed_remote}" = "yes" ] && continue
+
+                # 用户名解析：list-sessions 第三列优先；真实 systemd 的
+                # show-session -p User 输出是数字 UID（如 User=1000），不能
+                # 直接交给 runuser。User 为纯数字时用 getent passwd 解析。
+                listed_name=""
+                listed_uid_hint=""
+                case "${listed_user}" in
+                    '') ;;
+                    *[!0-9]*) listed_name="${listed_user}" ;;
+                    *) listed_uid_hint="${listed_user}" ;;
+                esac
+                if [ -z "${listed_name}" ]; then
+                    case "${listed_prop_user}" in
+                        '') ;;
+                        *[!0-9]*) listed_name="${listed_prop_user}" ;;
+                        *) listed_uid_hint="${listed_prop_user}" ;;
+                    esac
+                fi
+                if [ -z "${listed_name}" ] && [ -n "${listed_uid_hint}" ]; then
+                    if command -v getent >/dev/null 2>&1; then
+                        listed_passwd="$(getent passwd "${listed_uid_hint}" 2>/dev/null || true)"
+                        listed_name="${listed_passwd%%:*}"
+                    fi
+                    if [ -z "${listed_name}" ] && [ -r /etc/passwd ]; then
+                        listed_name="$(while IFS=: read -r listed_n listed_x listed_u listed_rest2; do
+                            if [ "${listed_u}" = "${listed_uid_hint}" ]; then
+                                printf '%s' "${listed_n}"
+                                break
+                            fi
+                        done < /etc/passwd)"
+                    fi
+                fi
+                if [ -z "${listed_name}" ]; then
+                    warn "cannot resolve a user name for session ${listed_sid} (User=${listed_uid_hint:-unknown}); location consent was NOT revoked for uid ${listed_uid_hint:-unknown}."
+                    printf '! %s\n' "${listed_uid_hint:-unknown}"
+                    listed_found=1
+                    continue
+                fi
+                [ "${listed_name}" != "root" ] || continue
+                listed_uid="$(id -u "${listed_name}" 2>/dev/null || true)"
+                if [ -z "${listed_uid}" ]; then
+                    warn "cannot resolve the uid of user '${listed_name}' (session ${listed_sid}); location consent was NOT revoked for that user."
+                    printf '! %s\n' "${listed_name}"
+                    listed_found=1
+                    continue
+                fi
+                [ "${listed_uid}" != "0" ] || continue
+                case "${listed_seen}" in
+                    *" ${listed_uid} "*) continue ;;
+                esac
+                printf '%s %s\n' "${listed_name}" "${listed_uid}"
+                listed_seen="${listed_seen}${listed_uid} "
+                listed_found=1
+            done <<EOF
+${listed_sessions}
+EOF
+            # 有活跃图形会话就直接返回；一个都没有（例如旧 systemd 缺
+            # Type/Active 属性）时继续走 /run/user 兜底，避免漏撤。
+            [ "${listed_found}" -eq 1 ] && return 0
+        fi
+    fi
+
+    # 容器/无 systemd 环境的兜底：有会话总线的 /run/user/<uid>。
+    if command -v getent >/dev/null 2>&1; then
+        for listed_runtime in "${RUNTIME_BASE}"/[0-9]*; do
+            [ -d "${listed_runtime}" ] || continue
+            [ -S "${listed_runtime}/bus" ] || continue
+            listed_uid="${listed_runtime##*/}"
+            [ "${listed_uid}" != "0" ] || continue
+            case "${listed_seen}" in
+                *" ${listed_uid} "*) continue ;;
+            esac
+            listed_line="$(getent passwd "${listed_uid}" 2>/dev/null || true)"
+            [ -n "${listed_line}" ] || continue
+            listed_name="${listed_line%%:*}"
+            [ -n "${listed_name}" ] || continue
+            printf '%s %s\n' "${listed_name}" "${listed_uid}"
+            listed_seen="${listed_seen}${listed_uid} "
+        done
+    fi
+    return 0
+}
+
+# 在目标用户会话里执行命令；root 下必须 runuser/su 降权。
+run_in_session() {
+    run_user="$1"
+    run_uid="$2"
+    shift 2
+    run_runtime="${RUNTIME_BASE}/${run_uid}"
+    run_bus="${run_runtime}/bus"
+
+    if [ "$(id -u 2>/dev/null || true)" != "0" ]; then
+        XDG_RUNTIME_DIR="${run_runtime}" \
+        DBUS_SESSION_BUS_ADDRESS="unix:path=${run_bus}" \
+            "$@"
+        return $?
+    fi
+    if command -v runuser >/dev/null 2>&1; then
+        runuser -u "${run_user}" -- env \
+            XDG_RUNTIME_DIR="${run_runtime}" \
+            DBUS_SESSION_BUS_ADDRESS="unix:path=${run_bus}" \
+            "$@"
+        return $?
+    fi
+    if command -v su >/dev/null 2>&1; then
+        run_command="XDG_RUNTIME_DIR='${run_runtime}' DBUS_SESSION_BUS_ADDRESS='unix:path=${run_bus}'"
+        for run_arg in "$@"; do
+            run_command="${run_command} $(printf "'%s'" "${run_arg}")"
+        done
+        su -s /bin/sh "${run_user}" -c "${run_command}"
+        return $?
+    fi
+    warn "neither runuser nor su is available; cannot switch to '${run_user}'."
+    return 1
+}
+
+# 撤销一个用户的位置授权；成功/失败/无需撤销都只影响该用户。
+revoke_for_user() {
+    revoke_user="$1"
+    revoke_uid="$2"
+    revoke_runtime="${RUNTIME_BASE}/${revoke_uid}"
+    revoke_bus="${revoke_runtime}/bus"
+
+    if [ ! -S "${revoke_bus}" ]; then
+        warn "session bus ${revoke_bus} is not reachable; location consent was NOT revoked for '${revoke_user}'."
+        manual_commands "${revoke_user}" "${revoke_uid}"
+        return 1
+    fi
+
+    note "revoking location consent for '${revoke_user}' (uid ${revoke_uid})"
+    revoke_failed=0
+    for revoke_key in ${CONSENT_KEYS}; do
+        reset_output="$(run_in_session "${revoke_user}" "${revoke_uid}" \
+            dde-dconfig reset -a "${APPID}" -r "${RESOURCE}" -k "${revoke_key}" 2>&1)"
+        reset_rc=$?
+        current_value="$(run_in_session "${revoke_user}" "${revoke_uid}" \
+            dde-dconfig get -a "${APPID}" -r "${RESOURCE}" -k "${revoke_key}" 2>/dev/null)"
+        get_rc=$?
+
+        if [ "${reset_rc}" -ne 0 ]; then
+            # "没有用户覆盖" 会让 reset 报错；若当前值已是 false，无需撤销。
+            if [ "${get_rc}" -eq 0 ] && [ "${current_value}" = "false" ]; then
+                note "${revoke_key} is already false for '${revoke_user}'; nothing to revoke"
+                continue
+            fi
+            warn "could not reset ${revoke_key} for '${revoke_user}' (dde-dconfig reset exit ${reset_rc})."
+            if [ -n "${reset_output}" ]; then
+                warn "  dde-dconfig said: ${reset_output}"
+            fi
+            revoke_failed=1
+            continue
+        fi
+
+        if [ "${get_rc}" -ne 0 ]; then
+            warn "reset ${revoke_key} for '${revoke_user}' returned success, but dde-dconfig get failed; cannot confirm revocation."
+            revoke_failed=1
+        elif [ "${current_value}" = "false" ]; then
+            note "revoked ${revoke_key} for '${revoke_user}'"
+        else
+            warn "reset ${revoke_key} for '${revoke_user}' returned success, but the value is still '${current_value}'; cannot confirm revocation."
+            revoke_failed=1
+        fi
+    done
+
+    if [ "${revoke_failed}" -ne 0 ]; then
+        manual_commands "${revoke_user}" "${revoke_uid}"
+        return 1
+    fi
+    return 0
+}
+
+revoke_all_location_consents() {
+    users="$(list_session_users)"
+    if [ -z "${users}" ]; then
+        warn "cannot locate any active graphical user session; location consent was NOT revoked."
+        warn "after reinstalling, if the weather card still does not prompt for location, run uninstall.sh"
+        warn "or reset manually as the desktop user:"
+        warn "  dde-dconfig reset -a ${APPID} -r ${RESOURCE} -k locationConsentGranted"
+        warn "  dde-dconfig reset -a ${APPID} -r ${RESOURCE} -k locationConsentPrompted"
+        return 0
+    fi
+    if ! command -v dde-dconfig >/dev/null 2>&1; then
+        warn "dde-dconfig was not found in PATH; location consent was NOT revoked for any user."
+        warn "reinstalling may not prompt again; run uninstall.sh or reset manually as each desktop user:"
+        for missing_key in ${CONSENT_KEYS}; do
+            warn "  dde-dconfig reset -a ${APPID} -r ${RESOURCE} -k ${missing_key}"
+        done
+        return 0
+    fi
+
+    revoked_users=""
+    failed_users=""
+    user_count=0
+    while read -r session_user session_uid; do
+        [ -n "${session_user}" ] || continue
+        user_count=$((user_count + 1))
+        # list_session_users 用 "!" 行标记“会话存在但用户名无法解析”，
+        # 这类用户已经单独告警，这里只把它们并入最终失败汇总。
+        if [ "${session_user}" = "!" ]; then
+            failed_users="${failed_users}${failed_users:+, }uid ${session_uid}"
+            continue
+        fi
+        if revoke_for_user "${session_user}" "${session_uid}"; then
+            revoked_users="${revoked_users}${revoked_users:+, }${session_user}"
+        else
+            failed_users="${failed_users}${failed_users:+, }${session_user}"
+        fi
+    done <<EOF
+${users}
+EOF
+
+    if [ "${user_count}" -gt 1 ]; then
+        note "checked location consent for ${user_count} graphical users"
+    fi
+    if [ -n "${failed_users}" ]; then
+        warn "location consent was NOT reliably revoked for: ${failed_users}."
+        warn "reinstalling may not prompt again; run uninstall.sh or the manual commands above."
+    else
+        note "location consent revoked for ${revoked_users}; reinstalling will prompt again"
+    fi
+    return 0
+}
+
+# prerm 的调用约定：remove/upgrade/failed-upgrade/...；purge 在某些 dpkg
+# 路径下也会先触发 remove。只在真正删除包时撤销，升级保留用户选择。
+case "${1:-}" in
+    remove|purge)
+        revoke_all_location_consents
+        ;;
+    upgrade|failed-upgrade|abort-upgrade|deconfigure|abort-remove)
+        :
+        ;;
+    *)
+        :
+        ;;
+esac
+
+exit 0
