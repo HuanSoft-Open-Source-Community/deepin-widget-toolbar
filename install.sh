@@ -3,7 +3,7 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# deepin-widget-toolbar 一键安装脚本：自动构建 -> 请求管理员权限部署 -> 让新增配置项生效 -> 重启 dde-shell。
+# deepin-widget-toolbar 一键安装脚本：自动构建 -> 请求管理员权限部署 -> 让新增配置项生效（reload，不重启守护进程）-> 重启 dde-shell。
 #
 # 用法：./install.sh   （无需参数；部署到系统目录时自动请求 sudo 密码）
 #   - 面板：/usr/lib/x86_64-linux-gnu/dde-shell/org.deepin.ds.widgettoolbar.so
@@ -62,7 +62,16 @@ echo "==> [4/6] 让新增/变更的配置项立即生效（dde-dconfig 守护进
 # 所以升级后新增的配置项对 DConfig 是"不存在"的：读会走程序内兜底值（面板功能照常），
 # 但**写会被拒绝** —— 用户在新开关上的改动当场生效、重启面板后却又回到默认，
 # 看起来像"设置没保存"。这里在描述文件变化、或发现本插件有配置项尚未被守护进程识别时，
-# 重启该服务使其重新解析（亚秒级，仅影响配置读写的一瞬）。
+# 让该服务重新解析描述文件。
+#
+# 不能用 `systemctl restart`：重启守护进程会让已经运行的 DDE 组件（dde-appearance、
+# dde-shell 等）长持的 DConfig Manager D-Bus 对象路径失效，而这些组件不会自动重连。
+# 其中 dde-appearance 的 DConfig 是长持成员，失效后它不再推送 XSETTINGS、也不再发
+# Changed 信号，在 X11 会话中表现为系统自动亮暗色切换后 dde-shell 与一众 DDE 组件不再
+# 跟随（treeland 会话的持久化值和新客户端初始值同样受损）；第三方 GTK 应用却照常跟随
+# （dde-appearance 直接写 GTK 配置文件，不经过它长持的 DConfig 连接）。官方
+# org.desktopspec.ConfigManager.reload 只重新扫描描述文件，复用既有连接，因此改用
+# reload；D-Bus 策略只允许 root/deepin-daemon 调用它，所以下面经 sudo 执行。
 #
 # 判定"键是否被守护进程识别"不能只看 stdout 是否为空：对**不存在的键**，
 # `dde-dconfig get` 会往 stdout 打两字节的 ""（引号）并以退出码 0 结束，真正的
@@ -81,38 +90,62 @@ dconfig_key_known() {
     rm -f "${err}"
     [ -n "${out}" ]
 }
+
+# 通知 dde-dconfig-daemon 重新扫描配置描述文件（不重启进程）。
+# 返回 0 表示守护进程已接受 reload；返回 1 表示两种 D-Bus 工具都失败。
+reload_dconfig_daemon() {
+    if command -v busctl >/dev/null 2>&1; then
+        if sudo busctl --system call org.desktopspec.ConfigManager / \
+            org.desktopspec.ConfigManager reload >/dev/null 2>&1; then
+            echo "  已通知 dde-dconfig-daemon 重载配置描述文件（进程未重启）"
+            return 0
+        fi
+        echo "  提示：busctl 调用 reload 失败，尝试 dbus-send" >&2
+    fi
+    if command -v dbus-send >/dev/null 2>&1; then
+        if sudo dbus-send --system --print-reply \
+            --dest=org.desktopspec.ConfigManager / \
+            org.desktopspec.ConfigManager.reload >/dev/null 2>&1; then
+            echo "  已通知 dde-dconfig-daemon 重载配置描述文件（进程未重启）"
+            return 0
+        fi
+    fi
+    echo "  警告：无法通知 dde-dconfig-daemon 重载配置；新增配置项可能要重新登录后才生效" >&2
+    return 1
+}
+
 if [ -z "${meta_after}" ]; then
     echo "  警告：读不到 ${META_PATH}，跳过（请确认部署是否成功）" >&2
 else
-    need_restart=""
+    need_reload=""
     if [ "${meta_before}" != "${meta_after}" ]; then
-        need_restart="配置描述文件有变化"
-        [ -n "${meta_before}" ] || need_restart="首次安装本插件的配置描述文件"
+        need_reload="配置描述文件有变化"
+        [ -n "${meta_before}" ] || need_reload="首次安装本插件的配置描述文件"
     elif command -v dde-dconfig >/dev/null 2>&1; then
         for key in $(meta_keys); do
             if ! dconfig_key_known "${key}"; then
-                need_restart="配置项 ${key} 尚未被 dde-dconfig 识别（守护进程视图过期）"
+                need_reload="配置项 ${key} 尚未被 dde-dconfig 识别（守护进程视图过期）"
                 break
             fi
         done
     else
         echo "  未找到 dde-dconfig，无法校验配置项是否已被守护进程识别（跳过）"
     fi
-    if [ -z "${need_restart}" ]; then
+    if [ -z "${need_reload}" ]; then
         echo "  配置项与守护进程视图一致，无需处理"
     else
-        echo "  ${need_restart} → 重启 dde-dconfig-daemon 重新解析"
+        echo "  ${need_reload} → 让 dde-dconfig-daemon 重载配置（不重启进程）"
         sudo -v || true
-        if sudo systemctl restart dde-dconfig-daemon.service; then
-            for key in $(meta_keys); do
-                if dconfig_key_known "${key}"; then
-                    echo "  已识别 ${key}"
-                else
-                    echo "  警告：配置项 ${key} 仍未被识别，请在重新登录后确认" >&2
-                fi
-            done
-        else
-            echo "  警告：dde-dconfig-daemon 重启失败；新增配置项需等下次登录才会生效" >&2
+        if reload_dconfig_daemon; then
+            if command -v dde-dconfig >/dev/null 2>&1; then
+                for key in $(meta_keys); do
+                    if dconfig_key_known "${key}"; then
+                        echo "  已识别 ${key}"
+                    else
+                        echo "  警告：配置项 ${key} 仍未被识别，请在重新登录后确认" >&2
+                    fi
+                done
+            fi
         fi
     fi
 fi

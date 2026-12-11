@@ -79,11 +79,11 @@ cmake --build build -j$(nproc)
 ## 裝
 
 ```bash
-./install.sh               # 一鍵安裝：自動構築、請權而部署、令新設之項即效、重啟 dde-shell
+./install.sh               # 一鍵安裝：自動構築、請權而部署、以 reload 令新設之項即效（不重啟守）、重啟 dde-shell
 ./uninstall.sh             # 一鍵卸載（唯當戶）：先撤其戶位置之諾，乃問欄之設與組件之數據當清否（y/N），而後刪插件與殘穢、重啟 dde-shell
 ```
 
-`./install.sh` 又令**新加之 DConfig 項即效**：`dde-dconfig-daemon` 唯於啟時解析配置描述之文，故就地升之之後，新加之鍵於彼為"未有"——讀尚可賴插件內之兜底（此正新能升級即見之由），然**寫則見拒**，用戶撥新闕之擇將於下次重啟悄然失之。是以描述之文有變、或察本插件有項未識，安裝之文即重啟其守（亞秒之事），並逐項復查。
+`./install.sh` 又令**新加之 DConfig 項即效**：`dde-dconfig-daemon` 唯於啟時解析配置描述之文，故就地升之之後，新加之鍵於彼為"未有"——讀尚可賴插件內之兜底（此正新能升級即見之由），然**寫則見拒**，用戶撥新闕之擇將於下次重啟悄然失之。是以描述之文有變、或察本插件有項未識，安裝之文乃以 `org.desktopspec.ConfigManager.reload`（唯 root 與 deepin-daemon 之戶）令其守重繹其文，並逐項復查。**不**重啟其守者，蓋重啟則已行之 DDE 元件（dde-appearance、dde-shell 之屬）所長持 DConfig Manager 之器徑盡廢，而諸元件不復自連。dde-appearance 之守最為要：其 DConfig 乃長持之員，既廢，則不復推 XSETTINGS、亦不復發 `Changed` 之訊。X11 之會，DDE 元件賴 XSETTINGS 而隨；此連既斷，則自動明暗之易不復至 dde-shell 與眾 DDE 元件——雖後重啟之 dde-shell 亦不復受之；treeland 之會，其久存之值與新客之初值亦損。第三方 GTK 之器仍隨者，dde-appearance 直書 GTK 之文，不經此長持之連也。卸載之文亦不重啟其守：唯刪其文而已，守者猶存舊文於憶，待後之重裝（安裝之文行 reload）或後之銷戶/重啟而更——此無害，亦不使已行 DDE 元件之連屬廢也。**若舊本之安裝文已壞當戶之會，則重跑新文不能自愈**：reload 唯復用已存之連，不重建也。銷戶重登（或重啟）一次則復；自此新裝不復壞其連。
 
 又具 GeoClue2 之 drop-in 於 `/etc/geoclue/conf.d/50-deepin-widgettoolbar.conf`，列宿主桌面文件之 id `org.deepin.dde-shell` 於 GeoClue Agent 之白名單，而**故不設 app 段**（此段即顯授宿主，宿主故不授）；`install.sh` 隨欄而裝之。當明上游之實：GeoClue 唯自 `/proc/<pid>/cgroup` 之 flatpak scope 求調者之 `xdg_id`，凡非 flatpak 之程（本宿主亦在其中）皆視為無拘之 *system app*，其 `AuthorizeApp` 永不至——故程內 Agent 所守者，GeoClue 真回調之 flatpak 路也，非宿主也。宿主於組件之界，乃 DConfig 位置之諾：未諾之前，組件無從令宿主問 GeoClue。無 `geoclue-2.0` 或失此文件，則 Agent 之註/`AddAgent` 見拒，定位善敗，天氣退京師，加卡與欄之他事皆不廢。又有一事出乎上游：GeoClue 2.7.2 每用戶唯存一 Agent，本宿主既據其位，則他 flatpak 應用定位授權之回調或歸本 Agent 而見拒；此乃上游單 Agent 之弊，關乎可用，非授權之繞也，亦不可據此謂之為應用之沙箱。
 
@@ -135,8 +135,8 @@ cmake --build build -j$(nproc)
 ```
 deepin-widget-toolbar/
 ├── CMakeLists.txt          # 頂層構建（panel 與 tray）
-├── install.sh              # 一鍵安裝之文（構築+部署+刷新 DConfig 之項+重啟）
-├── uninstall.sh            # 一鍵卸載之文（先撤位置之諾，次問欄之設與組件之數據當清否，乃刪除、清理、重啟）
+├── install.sh              # 一鍵安裝之文（構築+部署+以 reload 刷新 DConfig 之項+重啟 dde-shell）
+├── uninstall.sh            # 一鍵卸載之文（先撤位置之諾，次問欄之設與組件之數據當清否，乃刪除、清理、重啟 dde-shell）
 ├── build-deb.sh            # Debian 打包之文（臨副本 dpkg-buildpackage → dist/）
 ├── LICENSE                 # GNU GPL v3 全文
 ├── debian/                 # Debian 打包之設（control/rules/postinst/postrm）
