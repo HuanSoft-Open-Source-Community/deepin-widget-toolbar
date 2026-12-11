@@ -102,6 +102,19 @@ Window {
         NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
     }
 
+    // 横向 rows>4 的实例由 C++ 标记为隐藏（尺寸夹取不合法、无法安全放进四行）：
+    // Repeater 只渲染可见实例，切回纵向后自动恢复显示。
+    property var visibleInstanceIds: {
+        let version = root.layoutVersion
+        let out = []
+        let ids = root.instanceIds
+        for (let i = 0; i < ids.length; ++i) {
+            if (!Panel.widgetManager.instanceHidden(ids[i]))
+                out.push(ids[i])
+        }
+        return out
+    }
+
     // 刷新实例 ID 列表：只有增删实例时才重建模型并重置滚动；
     // 尺寸切换只更新位置/尺寸映射，避免 Repeater 重建导致动画丢失。
     function refreshInstanceIds() {
@@ -118,6 +131,7 @@ Window {
         if (changed) {
             root.instanceIds = ids
             gridFlickable.contentY = 0
+            gridFlickable.contentX = 0
         }
         root.updateGridPositions()
     }
@@ -144,6 +158,9 @@ Window {
     function cellY(instanceId) {
         let p = root.gridPositions[instanceId]
         let gy = p ? p.y : Panel.widgetManager.instanceGridY(instanceId)
+        // 横向不做顶行归一化：网格视口就是四行，行 0 贴住视口顶部
+        if (root.horizontal)
+            return gy * (cellHeight + cellSpacingY)
         return (gy - root.gridTopRow) * (cellHeight + cellSpacingY)
     }
 
@@ -157,7 +174,10 @@ Window {
         }
     }
 
-    // 网格参数：横向固定 4 列，纵向行数不限（滚动范围按卡片占用区动态计算）
+    // 网格参数：纵向固定 4 列、行数不限（纵向滚动）；横向固定 4 行、列数不限
+    // （列从左向右排、横向滚动）。方向由 Panel.resolvedPosition 推导（C++ 单一来源）。
+    readonly property bool horizontal: Panel.horizontal
+    readonly property int horizontalRows: 4
     property int gridColumns: 4
     // 卡片间距：8 → 12，不再紧凑但也不显空旷
     property int cellSpacing: 12
@@ -177,7 +197,13 @@ Window {
     // cardLabelHeight = t7.pixelSize + 9 > 14 时为正，即**变高**（如 t7=14 ⇒
     // L=23：2 行 +5px、4 行 +23px）。
     readonly property int cellSpacingY: Panel.showCardNames ? cardLabelGap : cellSpacing
-    property int cellWidth: Math.floor((gridArea.width - (gridColumns - 1) * cellSpacing) / gridColumns)
+    // 横向列宽必须用常量网格视口（contentWidth=360）推算：横向实际视口宽
+    // W−164=216，若按视口算列宽会得到 51，破坏卡片像素尺寸与四行高度公式。
+    readonly property int horizontalCellWidth: Math.floor(
+        (contentWidth - (gridColumns - 1) * cellSpacing) / gridColumns)
+    property int cellWidth: root.horizontal
+        ? horizontalCellWidth
+        : Math.floor((gridArea.width - (gridColumns - 1) * cellSpacing) / gridColumns)
     // 卡片下方名称条的高度（按主题 t7 字号推导，字体放大时同步增高，不会挤压）；
     // 关闭名称时为 0，格高与卡片几何逐像素等于没有本功能时。
     readonly property int cardLabelHeight: Panel.showCardNames
@@ -219,6 +245,24 @@ Window {
         return (bottomRow - minY) * (cellHeight + cellSpacingY) - cellSpacingY
     }
 
+    // 横向内容宽度：按占用区最右列（列优先，从 0 起）计算；拖拽中末尾多留
+    // 一列，保证能把卡片拖到当前最右列之外落位（与纵向末尾多留一行对称）。
+    function gridContentWidth() {
+        let ids = root.visibleInstanceIds
+        let version = root.layoutVersion
+        if (ids.length === 0)
+            return 0
+        let maxX = 0
+        for (let i = 0; i < ids.length; ++i) {
+            let p = root.gridPositions[ids[i]]
+            let x = p ? p.x : Panel.widgetManager.instanceGridX(ids[i])
+            let cols = Panel.widgetManager.instanceCols(ids[i])
+            maxX = Math.max(maxX, x + cols)
+        }
+        return maxX * (cellWidth + cellSpacing) - cellSpacing
+            + (root.dragging ? cellWidth + cellSpacing : 0)
+    }
+
     // ===== 拖放状态 =====
     property bool dragging: false
     property string dragInstanceId: ""
@@ -237,6 +281,30 @@ Window {
     // 保证宽/高较大的组件无论抓取哪个位置都能把左上角对准目标格
     property int dragGrabOffsetX: 0
     property int dragGrabOffsetY: 0
+    // 拖拽期间指针的网格画布坐标：边缘自动滚动改变 contentX 后，指针的物理
+    // 位置不变，但画布坐标要跟着平移，用它重算吸附格与预览位置。
+    property real dragPointerX: 0
+    property real dragPointerY: 0
+    // 横向拖拽边缘自动滚动方向（+1 向右、−1 向左、0 停止）。由定时器以帧为
+    // 节拍驱动，指针停在边缘不动也能持续滚动；只依赖鼠标移动事件时，指针一
+    // 静止滚动就停，216px 视口外的列永远拖不到。
+    property int dragAutoScrollDirection: 0
+    readonly property int dragAutoScrollMargin: 40
+    readonly property int dragAutoScrollStep: 8
+    Timer {
+        id: dragAutoScrollTimer
+        interval: 16
+        repeat: true
+        running: false
+        onTriggered: root.autoScrollTick()
+    }
+    onDraggingChanged: {
+        // 任何路径结束拖拽（endDrag、方向切换、面板收起）都必须停住滚动
+        if (!root.dragging) {
+            dragAutoScrollTimer.stop()
+            root.dragAutoScrollDirection = 0
+        }
+    }
 
     // 把 C++ previewMove 返回的避让布局写入位置映射
     function applyPreviewLayout(layout) {
@@ -295,14 +363,27 @@ Window {
     function updateDrag(pointerX, pointerY) {
         if (!root.dragging)
             return
+        root.dragPointerX = pointerX
+        root.dragPointerY = pointerY
         // 目标格 = 组件左上角格：指针格扣除抓取偏移后钳制到网格可容纳范围。
         // 钳制保证宽 4 高 2 等大组件抓取任意位置都能自由放置（含最顶行）。
         // 指针坐标是画布空间：画布行 + 占用区顶行 = 网格行（画布顶部即
         // 最上卡片顶行，见 gridTopRow）。
-        let targetX = Math.floor((pointerX - root.dragGrabOffsetX) / (cellWidth + cellSpacing))
-        let targetY = Math.max(0, Math.floor((pointerY - root.dragGrabOffsetY)
-            / (cellHeight + cellSpacingY))) + root.gridTopRow
-        targetX = Math.max(0, Math.min(targetX, gridColumns - root.dragCols))
+        let targetX
+        let targetY
+        if (root.horizontal) {
+            // 横向：列无限（横向滚动），行固定四行
+            targetX = Math.max(0, Math.floor(
+                (pointerX - root.dragGrabOffsetX) / (cellWidth + cellSpacing)))
+            targetY = Math.max(0, Math.min(
+                Math.floor((pointerY - root.dragGrabOffsetY) / (cellHeight + cellSpacingY)),
+                root.horizontalRows - root.dragRows))
+        } else {
+            targetX = Math.floor((pointerX - root.dragGrabOffsetX) / (cellWidth + cellSpacing))
+            targetY = Math.max(0, Math.floor((pointerY - root.dragGrabOffsetY)
+                / (cellHeight + cellSpacingY))) + root.gridTopRow
+            targetX = Math.max(0, Math.min(targetX, gridColumns - root.dragCols))
+        }
         root.dragTargetX = targetX
         root.dragTargetY = targetY
         root.dragTargetValid = Panel.widgetManager.canDrop(root.dragInstanceId, targetX, targetY)
@@ -321,10 +402,19 @@ Window {
                      Math.max(0, gridCanvas.width - previewWidth)))
         // 纵向可达范围用「目标内容高度」而非 gridCanvas.height：后者绑的是
         // 220ms 动画中的 animatedGridContentHeight，虚影下移时上限会滞后一个动画周期。
-        dragPreview.y = Math.max(0,
-            Math.min(pointerY - root.dragGrabOffsetY,
-                     Math.max(0, Math.max(root.gridContentHeight(), gridFlickable.height)
-                              - previewHeight)))
+        if (root.horizontal) {
+            // 横向预览只在四行条内活动：上限与 canDrop 的 (horizontalRows - dragRows)
+            // 对齐，避免用纵向 gridContentHeight 算出界外位置。
+            dragPreview.y = Math.max(0,
+                Math.min(pointerY - root.dragGrabOffsetY,
+                         (root.horizontalRows - root.dragRows) * (cellHeight + cellSpacingY)))
+        } else {
+            dragPreview.y = Math.max(0,
+                Math.min(pointerY - root.dragGrabOffsetY,
+                         Math.max(0, Math.max(root.gridContentHeight(), gridFlickable.height)
+                                  - previewHeight)))
+        }
+        root.updateDragAutoScroll(pointerX)
         if (root.dragTargetValid && targetChanged) {
             // 实时避让：目标格被占用时，被占组件立即动画让位（双向联动）
             let layout = Panel.widgetManager.previewMove(
@@ -340,6 +430,51 @@ Window {
             root.gridPositions = root.committedPositions
             root.layoutVersion++
         }
+    }
+
+    // 横向拖拽到视口左右边缘时自动横向滚动：与纵向的滚轮/拖动滚动体验一致，
+    // 否则 216px 视口外的列无法拖达。指针坐标为网格画布坐标。
+    // 真正的滚动由 dragAutoScrollTimer 以帧为节拍执行（指针静止也持续滚），
+    // 本函数只决定方向并启动/停止定时器。
+    function updateDragAutoScroll(pointerX) {
+        if (!root.horizontal) {
+            dragAutoScrollTimer.stop()
+            root.dragAutoScrollDirection = 0
+            return
+        }
+        const maxContentX = Math.max(0, gridCanvas.width - gridFlickable.width)
+        let viewLeft = gridFlickable.contentX
+        let viewRight = viewLeft + gridFlickable.width
+        let direction = 0
+        if (pointerX > viewRight - dragAutoScrollMargin && viewLeft < maxContentX)
+            direction = 1
+        else if (pointerX < viewLeft + dragAutoScrollMargin && viewLeft > 0)
+            direction = -1
+        root.dragAutoScrollDirection = direction
+        if (direction !== 0)
+            dragAutoScrollTimer.restart()
+        else
+            dragAutoScrollTimer.stop()
+    }
+
+    // 定时器节拍：滚动一帧的量，并把指针画布坐标按滚动增量平移，
+    // 使吸附目标/预览仍与物理指针一致（否则滚过之后目标格会滞后）。
+    function autoScrollTick() {
+        if (!root.dragging || !root.horizontal || root.dragAutoScrollDirection === 0) {
+            dragAutoScrollTimer.stop()
+            return
+        }
+        const maxContentX = Math.max(0, gridCanvas.width - gridFlickable.width)
+        const before = gridFlickable.contentX
+        const next = Math.max(0,
+            Math.min(before + root.dragAutoScrollDirection * root.dragAutoScrollStep,
+                     maxContentX))
+        if (next === before) {
+            dragAutoScrollTimer.stop()
+            return
+        }
+        gridFlickable.contentX = next
+        root.updateDrag(root.dragPointerX + (next - before), root.dragPointerY)
     }
 
     // 结束拖拽：目标合法则提交 moveInstance；失败/取消则恢复拖拽前布局（动画回弹）
@@ -375,36 +510,66 @@ Window {
     // 自动整理：压实布局并回到顶部（整理按钮与右键菜单共用）
     function autoArrangeNow() {
         Panel.widgetManager.autoArrangeAll()
+        gridFlickable.contentX = 0
         gridFlickable.contentY = 0
     }
 
-    // 最近一次鼠标右键在主窗口坐标系中的 Y；-1 表示没有鼠标来源（如托盘 D-Bus）。
+    // 最近一次鼠标右键在主窗口坐标系中的 X/Y；-1 表示没有鼠标来源（如托盘 D-Bus）。
+    property int lastPopupMouseX: -1
     property int lastPopupMouseY: -1
 
-    // 设置类弹窗：以屏幕右缘为基准；主面板可见时向左避让，隐藏时贴屏幕右缘。
-    function settingsPopupX(target) {
+    // 面板在屏幕上的预期几何：按锚点与边距推算（Wayland 下 QWindow::position()
+    // 恒为 (0,0)，不能作为全局坐标来源）。与 DLayerShellWindow 的 anchors/
+    // margins 用同一套数值，故与合成器实际摆放一致。
+    readonly property int panelScreenLeft: {
         if (!root.screen)
-            return -target.width - 8
-        if (Panel.visible)
-            return -target.width - 8
-        const screenRight = root.screen.virtualX + root.screen.width - 10
-        return Math.round(screenRight - target.width - root.x)
+            return 0
+        if (root.anchorRight)
+            return Math.round(root.screen.virtualX + root.screen.width - root.width
+                              - DLayerShellWindow.rightMargin)
+        return Math.round(root.screen.virtualX + DLayerShellWindow.leftMargin)
+    }
+    readonly property int panelScreenTop: {
+        if (!root.screen)
+            return 0
+        if (root.anchorBottom)
+            return Math.round(root.screen.virtualY + root.screen.height - root.height
+                              - DLayerShellWindow.bottomMargin)
+        return Math.round(root.screen.virtualY + DLayerShellWindow.topMargin)
     }
 
-    // 打开前统一摆放弹窗：垂直中心对齐鼠标 Y（无鼠标时垂直居中），
-    // 且上下边界始终落在主面板高度内。
-    function positionPopup(target, mouseY) {
-        const panelHeight = Math.max(1, root.height)
-        const targetY = mouseY >= 0
-            ? mouseY - target.height / 2
-            : (panelHeight - target.height) / 2
-        target.popupY = Math.max(0,
-            Math.min(Math.round(targetY), Math.max(0, panelHeight - target.height)))
+    // 打开前统一摆放弹窗：C++ 纯函数 PanelGeometry::placePopup 负责
+    // 优先面板外侧 → 面板内侧 → 按屏幕可用几何双轴夹取（允许覆盖面板，
+    // 绝不越出屏幕；720p 下 520 高的添加面板在上下边缘也能完整显示）。
+    function positionPopup(target, mouseY, mouseX) {
+        const rect = Panel.popupGeometry(target.width, target.height,
+                                         mouseX === undefined ? -1 : mouseX,
+                                         mouseY === undefined ? -1 : mouseY,
+                                         root.panelScreenLeft, root.panelScreenTop)
+        target.popupX = Math.round(rect.x - root.panelScreenLeft)
+        target.popupY = Math.round(rect.y - root.panelScreenTop)
+    }
 
-        if (target === settingsDialog || target === widgetSettingsDialog)
-            target.popupX = root.settingsPopupX(target)
-        else
-            target.popupX = -target.width - 8
+    // 菜单（Qt Quick Menu）打开后按屏幕可用几何夹取：菜单尺寸只有打开后
+    // 才可知，故 popup() 之后再校正。坐标相对面板内容区，换算成屏幕坐标判断。
+    function clampMenu(menu) {
+        if (!menu.visible || !root.screen)
+            return
+        const avail = Panel.screenAvailableGeometry()
+        const gx = root.panelScreenLeft + menu.x
+        const gy = root.panelScreenTop + menu.y
+        const maxX = Math.max(avail.x, avail.x + avail.width - menu.width)
+        const maxY = Math.max(avail.y, avail.y + avail.height - menu.height)
+        const cx = Math.max(avail.x, Math.min(gx, maxX))
+        const cy = Math.max(avail.y, Math.min(gy, maxY))
+        menu.x += cx - gx
+        menu.y += cy - gy
+    }
+
+    // 面板空白/标题/底栏右键菜单：打开后统一夹取，任何方向都不出屏
+    function openContextMenu() {
+        contextMenu.popup()
+        Qt.callLater(function () { root.clampMenu(contextMenu) })
     }
 
     // 收起本面板全部二级弹窗与菜单：任一避让（MMV / 外部面板）开始时调用。
@@ -423,7 +588,7 @@ Window {
 
     // 弹出面板互斥：添加/设置/关于同时只允许打开一个。
     // 打开目标前先关闭另外两个；目标已打开则关闭（切换语义）
-    function openPanelPopup(target, mouseY) {
+    function openPanelPopup(target, mouseY, mouseX) {
         if (target === addPopup) {
             settingsDialog.close()
             aboutDialog.close()
@@ -444,7 +609,8 @@ Window {
         if (target.visible)
             target.close()
         else {
-            root.positionPopup(target, mouseY === undefined ? -1 : mouseY)
+            root.positionPopup(target, mouseY === undefined ? -1 : mouseY,
+                               mouseX === undefined ? -1 : mouseX)
             target.open()
         }
     }
@@ -457,16 +623,18 @@ Window {
         widgetSettingsDialog.openFor(instanceId)
     }
 
-    function openWidgetMenu(instanceId, mouseY) {
+    function openWidgetMenu(instanceId, mouseY, mouseX) {
+        root.lastPopupMouseX = mouseX === undefined ? -1 : mouseX
         root.lastPopupMouseY = mouseY === undefined ? -1 : mouseY
         widgetContextMenu.rebuild(instanceId)
         widgetContextMenu.popup()
+        Qt.callLater(function () { root.clampMenu(widgetContextMenu) })
     }
 
     // 组件 manifest 自定义动作回调：按 instanceId 定位网格委托，取其加载的
     // 组件根对象；根对象未实现 actionTriggered(actionId) 时安全忽略
     function triggerWidgetAction(instanceId, actionId) {
-        var idx = root.instanceIds.indexOf(instanceId)
+        var idx = root.visibleInstanceIds.indexOf(instanceId)
         if (idx < 0)
             return
         var host = gridRepeater.itemAt(idx)
@@ -555,13 +723,25 @@ Window {
     // 先求值边距（初值即 contentPadding，见 DockMarginHelper）再求值 visible，
     // 保证窗口首次映射时 DLayerShellWindow 边距已非 0——否则 X11 模拟层以 0 边距
     // 计算几何、Wayland 首帧提交 0 边距状态，面板首次打开被拉满全高（上下边距为 0）。
-    DLayerShellWindow.topMargin: dockMargin.topMargin
-    DLayerShellWindow.rightMargin: dockMargin.rightMargin
-    DLayerShellWindow.bottomMargin: dockMargin.bottomMargin
+    // 四边边距：只在**被锚定的边**上取对应的 dock 间距（未锚定的边为 0）。
+    // 纵向左右面板沿用旧行为（上下两边都锚定、取 dock 顶/底间距）；
+    // 横向上下条只锚定一条水平边，另一条不参与几何，避免面板被拉满全高。
+    DLayerShellWindow.topMargin: root.horizontal
+        ? (root.anchorTop ? dockMargin.topMargin : 0) : dockMargin.topMargin
+    DLayerShellWindow.rightMargin: root.horizontal
+        ? dockMargin.rightMargin
+        : (root.anchorRight ? dockMargin.rightMargin : 0)
+    DLayerShellWindow.bottomMargin: root.horizontal
+        ? (root.anchorBottom ? dockMargin.bottomMargin : 0) : dockMargin.bottomMargin
+    DLayerShellWindow.leftMargin: root.horizontal
+        ? dockMargin.leftMargin
+        : (root.anchorLeft ? dockMargin.leftMargin : 0)
 
-    // 显示 = 用户显隐状态 且 未处于任何避让态。MMV/外部面板避让期间 Panel.visible
+    // 显示 = 用户显隐状态 且 位置已就绪 且 未处于任何避让态。位置就绪门只对
+    // auto 生效（显式位置恒真）：拿到 dock 位置或 3 秒超时前不显示，避免启动
+    // 早期按上次解析结果先画一帧再跳到真实边。MMV/外部面板避让期间 Panel.visible
     // 不变（DConfig/托盘高亮不动），退出信号置对应 avoided=false 后自动回归。
-    visible: Panel.visible && !Panel.multitaskAvoided && !Panel.panelAvoided
+    visible: Panel.visible && Panel.positionReady && !Panel.multitaskAvoided && !Panel.panelAvoided
     // flags 刻意不含 Qt.FramelessWindowHint：Qt 对带 Frameless 的窗口写 _MOTIF_WM_HINTS 时
     // 不设置 MWM_HINTS_FUNCTIONS 位（functions 恒为 MWM_FUNC_ALL），kwin 据此判定窗口
     // 可最大化（isMaximizable()=true），首次映射高度达到工作区时被垂直最大化（y=0、
@@ -625,7 +805,41 @@ Window {
         screenRef: root.screen
         contentPadding: root.contentPadding
     }
-    width: contentWidth + contentPadding * 2
+    // 自动位置的后备来源：dock applet 的 position（DConfig 读不到时使用）。
+    // dockPosition 是读 applet Q_PROPERTY 的绑定，任务栏移动即触发 C++ 重解析。
+    Binding {
+        target: Panel
+        property: "dockPositionFallback"
+        value: dockMargin.dockPosition
+    }
+    // 四边锚定关系由 resolvedPosition 推导：top/bottom 为横向四行条
+    // （左右两条竖边都锚定、宽度=屏幕宽−左右边距），left/right 为纵向面板
+    // （上下两条横边都锚定、宽度固定 380）。纵向高度交给锚点/边距（0=不指定）。
+    readonly property bool anchorLeft: root.horizontal || Panel.resolvedPosition === "left"
+    readonly property bool anchorRight: root.horizontal || Panel.resolvedPosition === "right"
+    readonly property bool anchorTop: root.horizontal
+        ? Panel.resolvedPosition === "top" : true
+    readonly property bool anchorBottom: root.horizontal
+        ? Panel.resolvedPosition === "bottom" : true
+    // 横向面板高按公式推导，数值随主题字号（t7）漂移，勿当常量：
+    //   行高 = 列宽 + (显示名称 ? round(t7.pixelSize + 9) − 4 : 0)
+    //   面板高 = 4×行高 + 3×行距 + 2×contentPadding，行距名称开=2、关=12
+    // 以列宽 81、t7=13 为例：名称开 4×99+3×2+20 = 422；名称关 4×81+3×12+20 = 380。
+    readonly property int horizontalPanelHeight: horizontalRows * cellHeight
+        + (horizontalRows - 1) * cellSpacingY + contentPadding * 2
+    width: root.horizontal && root.screen
+        ? root.screen.width - DLayerShellWindow.leftMargin - DLayerShellWindow.rightMargin
+        : contentWidth + contentPadding * 2
+    // 契约 §4.1：纵向不指定 height（由上下锚点/边距决定），只有横向四行条
+    // 才显式给高度。用只在 horizontal 生效的 Binding，避免纵向被写成 0 后
+    // 覆盖锚点派生高度；RestoreNone 让切回纵向时不再回写旧值。
+    Binding {
+        target: root
+        property: "height"
+        when: root.horizontal
+        value: root.horizontalPanelHeight
+        restoreMode: Binding.RestoreNone
+    }
 
     // 置顶：Overlay 层（在所有窗口之上）；置底：Buttom 层（可被普通窗口覆盖）
     DLayerShellWindow.layer: Panel.pinned
@@ -637,8 +851,10 @@ Window {
     // 桌面图标区域只按 dock 的 frontendWindowRect 计算、不读工作区，故 exclusionZone
     // 对图标避让无效。置底时仅保留 LayerButtom 层语义，不声明排除区域。
     DLayerShellWindow.exclusionZone: Qt.platform.pluginName === "wayland" ? 0 : -1
-    DLayerShellWindow.anchors: DLayerShellWindow.AnchorRight
-        | DLayerShellWindow.AnchorTop | DLayerShellWindow.AnchorBottom
+    DLayerShellWindow.anchors: (root.anchorLeft ? DLayerShellWindow.AnchorLeft : 0)
+        | (root.anchorRight ? DLayerShellWindow.AnchorRight : 0)
+        | (root.anchorTop ? DLayerShellWindow.AnchorTop : 0)
+        | (root.anchorBottom ? DLayerShellWindow.AnchorBottom : 0)
     DLayerShellWindow.keyboardInteractivity: DLayerShellWindow.KeyboardInteractivityOnDemand
 
     palette: DTK.palette
@@ -713,11 +929,13 @@ Window {
             }
             height: 40
             z: 0
+            visible: !root.horizontal
             acceptedButtons: Qt.RightButton
             onClicked: function(mouse) {
                 var p = headerContextArea.mapToItem(root.contentItem, mouse.x, mouse.y)
+                root.lastPopupMouseX = p.x
                 root.lastPopupMouseY = p.y
-                contextMenu.popup()
+                root.openContextMenu()
             }
         }
 
@@ -731,6 +949,7 @@ Window {
             }
             height: 40
             z: 1
+            visible: !root.horizontal
             spacing: 8
 
             Item {
@@ -758,16 +977,114 @@ Window {
             }
         }
 
-        // ===== 内容区：4 列网格 + 纵向滚动 =====
+        // ===== 横向（top/bottom）专用 chrome =====
+        // 左轨（x=10 宽 40）：Pin 36×36 置顶、标题旋转 -90° 在 Pin 下方；
+        // 右轨（x=W−98 宽 88）：整理在上、添加在下，两枚按钮均为竖向形态
+        // （height > width）且文字水平不旋转。两者都不挤压网格视口
+        // （视口 x=58、宽 W−164），纵向时整体隐藏，header/footer 布局不变。
+        Item {
+            id: leftRail
+            visible: root.horizontal
+            anchors {
+                left: parent.left
+                top: parent.top
+                bottom: parent.bottom
+            }
+            width: 40
+
+            PinButton {
+                id: horizontalPinButton
+                anchors.top: parent.top
+                anchors.horizontalCenter: parent.horizontalCenter
+                pinned: Panel.pinned
+                onPinnedChanged: Panel.pinned = pinned
+            }
+
+            Item {
+                id: horizontalTitleHolder
+                anchors {
+                    top: horizontalPinButton.bottom
+                    topMargin: 8
+                    left: parent.left
+                    right: parent.right
+                    bottom: parent.bottom
+                    bottomMargin: 8
+                }
+
+                Text {
+                    width: parent.height
+                    text: qsTr("Widget Toolbar")
+                    font: DTK.fontManager.t4
+                    elide: Text.ElideRight
+                    color: palette.windowText
+                    // 标题旋转决策：保留 -90°。左轨仅 40px 宽，t4 字号的
+                    // "Widget Toolbar" 水平排布约需 180px，40px 无法容纳；
+                    // 若只删掉 rotation 又不给替代方案，标题会被 elide 截断成
+                    // 几个字符反而更不可读。旋转 90° 后可借用整条 rail 的高度
+                    // （约 300px+）完整显示，是窄轨下保持可读性的必要手段。
+                    rotation: -90
+                    anchors.centerIn: parent
+                }
+            }
+        }
+
+        Item {
+            id: rightRail
+            visible: root.horizontal
+            anchors {
+                right: parent.right
+                top: parent.top
+                bottom: parent.bottom
+            }
+            width: 88
+
+            // 横向按钮：32px 高横条，80px 宽在 88px 右轨内水平居中。文字保持水平
+            // （不对文字施加 rotation），80px 宽足以完整显示 "Arrange"/"整理"
+            // 与 "Add"/"添加"+图标，不会被截断成单字符。
+            Button {
+                id: horizontalArrangeButton
+                anchors {
+                    top: parent.top
+                    horizontalCenter: parent.horizontalCenter
+                }
+                width: 80
+                height: 32
+                text: qsTr("Arrange")
+                onClicked: autoArrangeNow()
+            }
+
+            Button {
+                id: horizontalAddButton
+                anchors {
+                    bottom: parent.bottom
+                    horizontalCenter: parent.horizontalCenter
+                }
+                width: 80
+                height: 32
+                icon.name: "add"
+                text: qsTr("Add")
+                onClicked: {
+                    // 与纵向"添加"按钮一致：按按钮中心重定位弹窗
+                    var c = horizontalAddButton.mapToItem(root.contentItem,
+                                horizontalAddButton.width / 2,
+                                horizontalAddButton.height / 2)
+                    root.openPanelPopup(addPopup, c.y, c.x)
+                }
+            }
+        }
+
+        // ===== 内容区：纵向 4 列 + 纵向滚动；横向 4 行 + 横向滚动 =====
         Item {
             id: gridArea
             anchors {
-                top: header.bottom
-                topMargin: 8
-                left: parent.left
-                right: parent.right
-                bottom: addButton.top
-                bottomMargin: 8
+                top: root.horizontal ? parent.top : header.bottom
+                topMargin: root.horizontal ? 0 : 8
+                left: root.horizontal ? leftRail.right : parent.left
+                leftMargin: root.horizontal ? 8 : 0
+                right: root.horizontal ? rightRail.left : parent.right
+                rightMargin: root.horizontal ? 8 : 0
+                bottom: root.horizontal ? parent.bottom : addButton.top
+                bottomMargin: root.horizontal ? 0 : 8
             }
 
             // 空白处右键菜单：只接受右键，不影响组件左键长按拖拽
@@ -778,8 +1095,9 @@ Window {
                 acceptedButtons: Qt.RightButton
                 onClicked: function(mouse) {
                     var p = blankContextArea.mapToItem(root.contentItem, mouse.x, mouse.y)
+                    root.lastPopupMouseX = p.x
                     root.lastPopupMouseY = p.y
-                    contextMenu.popup()
+                    root.openContextMenu()
                 }
             }
 
@@ -787,8 +1105,8 @@ Window {
                 id: gridFlickable
                 anchors.fill: parent
                 clip: true
-                contentWidth: width
-                contentHeight: root.animatedGridContentHeight
+                contentWidth: root.horizontal ? root.gridContentWidth() : width
+                contentHeight: root.horizontal ? height : root.animatedGridContentHeight
 
                 // 系统圆角遮罩：滚动内容按窗口圆角裁剪，滚动条一并入层
                 layer.enabled: true
@@ -804,17 +1122,26 @@ Window {
                 // DDE 样式滚动条：不活跃时自动隐藏（org.deepin.dtk ScrollBar）
                 ScrollBar.vertical: ScrollBar {
                     anchors.right: parent.right
+                    visible: !root.horizontal
+                }
+                ScrollBar.horizontal: ScrollBar {
+                    anchors.bottom: parent.bottom
+                    visible: root.horizontal
                 }
 
                 // 网格容器：按实例的 gridX/gridY/cols/rows 绝对定位
                 Item {
                     id: gridCanvas
-                    width: gridFlickable.width
-                    height: gridFlickable.contentHeight
+                    width: root.horizontal
+                        ? Math.max(gridFlickable.width, gridFlickable.contentWidth)
+                        : gridFlickable.width
+                    height: root.horizontal
+                        ? gridFlickable.height
+                        : gridFlickable.contentHeight
 
                     Repeater {
                         id: gridRepeater
-                        model: root.instanceIds
+                        model: root.visibleInstanceIds
                         delegate: Components.WidgetHostItem {
                             instanceId: modelData
                             gridX: root.cellX(modelData)
@@ -850,7 +1177,7 @@ Window {
                             }
                             // 右键菜单：坐标已在窗口内容区空间
                             onContextMenuRequested: function(x, y) {
-                                root.openWidgetMenu(instanceId, y)
+                                root.openWidgetMenu(instanceId, y, x)
                             }
                         }
                     }
@@ -906,7 +1233,7 @@ Window {
                     // 空态占位
                     Text {
                         anchors.centerIn: parent
-                        visible: root.instanceIds.length === 0
+                        visible: root.visibleInstanceIds.length === 0
                         text: qsTr("No widgets yet")
                         font: DTK.fontManager.t5
                         color: palette.windowText
@@ -926,13 +1253,15 @@ Window {
                 top: addButton.top
             }
             z: 0
+            visible: !root.horizontal
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.RightButton
                 onClicked: function(mouse) {
                     var p = bottomContextArea.mapToItem(root.contentItem, mouse.x, mouse.y)
+                    root.lastPopupMouseX = p.x
                     root.lastPopupMouseY = p.y
-                    contextMenu.popup()
+                    root.openContextMenu()
                 }
             }
         }
@@ -946,6 +1275,7 @@ Window {
             }
             width: 88
             height: 32
+            visible: !root.horizontal
             text: qsTr("Arrange")
             z: 1
             onClicked: autoArrangeNow()
@@ -960,6 +1290,7 @@ Window {
             }
             width: 88
             height: 32
+            visible: !root.horizontal
             icon.name: "add"
             text: qsTr("Add")
             z: 1
@@ -1007,7 +1338,15 @@ Window {
             property int cols: 1
             property int rows: 1
 
-            onTriggered: Panel.widgetManager.setInstanceSize(instanceId, cols, rows)
+            // 菜单项已按方向过滤，这里仍校验返回值：并发/落盘失败时不能静默，
+            // 横向下给出可见提示（复用设置页的隐藏实例文案），纵向仅日志告警。
+            onTriggered: {
+                if (Panel.widgetManager.setInstanceSize(instanceId, cols, rows))
+                    return
+                console.warn("setInstanceSize failed:", instanceId, cols, rows)
+                if (root.horizontal)
+                    root.showSizeLimitHint()
+            }
         }
     }
 
@@ -1089,6 +1428,10 @@ Window {
             var hasSize = false
             for (var s = 0; s < sizeOptions.length; ++s) {
                 var option = sizeOptions[s]
+                // 横向下高 4 行的尺寸放不进四行网格，C++ 会拒绝保存；菜单里
+                // 直接不提供该尺寸（否则点击无反应），纵向仍完整提供 4×4。
+                if (root.horizontal && option.rows > 4)
+                    continue
                 if (!Panel.widgetManager.isSizeSupported(
                         widgetContextMenu.currentWidgetId, option.cols, option.rows)) {
                     continue
@@ -1180,6 +1523,28 @@ Window {
         function onAutoArrangeRequested() {
             autoArrangeNow()
         }
+        // 位置/方向切换：C++ 已在 setOrientation 内对两个方向做 normalize，
+        // 这里只需重读布局并把滚动位置归零（旧方向的滚动偏移对新方向无意义）。
+        function onResolvedPositionChanged() {
+            // 方向切换（含 auto 跟随任务栏移动）：二级弹窗按旧方向几何定位，
+            // 拖拽预览也还在旧方向的坐标空间里，必须先全部收起/复位，否则弹窗
+            // 留在旧屏幕边缘、虚影悬空甚至越界（AC-19 / T-H-7）。
+            root.closeAllPopups()
+            if (root.dragging) {
+                root.dragging = false
+                gridFlickable.interactive = true
+                dragPreview.visible = false
+                dragPreview.snapToPointer = false
+                dragPreviewImage.source = ""
+                root.dragTargetValid = false
+            }
+            root.topRowFrozen = false
+            root.updateGridPositions()
+            gridFlickable.contentX = 0
+            gridFlickable.contentY = 0
+            root.lastGridTopRow = root.gridTopRow
+            dockMargin.restart()
+        }
         // 任一避让开始（MMV / 外部面板）：收起全部二级弹窗。判断用聚合避让态，
         // 退出某一避让而另一仍在时不误开（closeAllPopups 只关不开）。
         function onMultitaskAvoidedChanged() {
@@ -1190,6 +1555,46 @@ Window {
             if (Panel.multitaskAvoided || Panel.panelAvoided)
                 root.closeAllPopups()
         }
+    }
+
+    // ===== 面板内可见异常提示 =====
+    // 尺寸保存失败/横向放不下时的可见提示：不新增 UI 串，直接复用设置页
+    // 隐藏实例的说明文案。临时浮在底栏上方，4s 后自动收起。
+    Rectangle {
+        id: sizeLimitHint
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.margins: 8
+        height: sizeLimitHintText.implicitHeight + 12
+        radius: DTK.platformTheme.windowRadius
+        color: palette.window
+        border.width: 1
+        border.color: palette.mid
+        visible: false
+        z: 1000
+
+        Text {
+            id: sizeLimitHintText
+            anchors.fill: parent
+            anchors.margins: 6
+            text: qsTr("%1 widget(s) need more than 4 rows and are hidden in horizontal mode; switch to Left/Right to show them.").arg(1)
+            wrapMode: Text.Wrap
+            font: DTK.fontManager.t7
+            color: palette.windowText
+        }
+
+        Timer {
+            id: sizeLimitHintTimer
+            interval: 4000
+            repeat: false
+            onTriggered: sizeLimitHint.visible = false
+        }
+    }
+
+    function showSizeLimitHint() {
+        sizeLimitHint.visible = true
+        sizeLimitHintTimer.restart()
     }
 
     // ===== 添加小组件弹出面板 =====

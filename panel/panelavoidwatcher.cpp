@@ -5,6 +5,7 @@
 #include "panelavoidwatcher.h"
 
 #include "debuglogger.h"
+#include "widgettypes.h"
 
 #include <dlayershellwindow.h>
 #include <dsglobal.h>
@@ -280,20 +281,62 @@ QRect PanelAvoidWatcher::panelRect() const
     QScreen *screen = panel->screen();
     const qreal dpr = screen ? screen->devicePixelRatio() : 1.0;
     if (screen && panel->width() > 0 && panel->height() > 0) {
-        const int w = qRound(panel->width() * dpr);
-        const int h = qRound(panel->height() * dpr);
-        // 仅当确实是 layer-shell 窗口（边距非全 0）时才用锚定公式：dde-shell 的
+        // 仅当确实是 layer-shell 窗口（四边边距非全 0）时才用锚定公式：dde-shell 的
         // DLayerShellWindow::get() 对普通窗口也可能返回一个边距全 0 的对象，照公式
         // 会算出"贴满整屏高度、y=0"的错误矩形（实测）。真实面板边距恒 ≥ contentPadding
         //（WindowGuard 也强制非 0），故该判据不会误伤真实场景。
         if (auto *shell = DLayerShellWindow::get(panel)) {
             const bool hasMargins = shell->topMargin() != 0 || shell->bottomMargin() != 0
-                                    || shell->rightMargin() != 0;
+                                    || shell->rightMargin() != 0 || shell->leftMargin() != 0;
             if (hasMargins) {
+                // 四边通用：由 anchors 反推面板所在边，按同一套锚定公式直接
+                // 计算 root 像素矩形。Right 分支与改动前逐字符等价（先乘后减：
+                //   qRound((sg.right()+1)*dpr) - w - qRound(rightMargin*dpr)
+                //   qRound(sg.top()*dpr) + qRound(topMargin*dpr)
+                //   h = qRound((sg.height()-top-bottom)*dpr)
+                // ），其余三边按同样的"屏幕边界 × dpr ∓ 窗口尺寸 ∓ 边距 × dpr"
+                // 次序推导，保证混合 DPI 下不因整体缩放产生取整漂移。
                 const QRect sg = screen->geometry(); // DIP
-                const QRect rect(qRound((sg.right() + 1) * dpr) - w - qRound(shell->rightMargin() * dpr),
-                                 qRound(sg.top() * dpr) + qRound(shell->topMargin() * dpr),
-                                 w, qRound((sg.height() - shell->topMargin() - shell->bottomMargin()) * dpr));
+                const PanelGeometry::Edge edge =
+                    PanelGeometry::edgeFromAnchors(shell->anchors().toInt());
+                const int rightPx = qRound((sg.right() + 1) * dpr);
+                const int bottomPx = qRound((sg.bottom() + 1) * dpr);
+                const int leftPx = qRound(sg.left() * dpr);
+                const int topPx = qRound(sg.top() * dpr);
+                const int marginTop = qRound(shell->topMargin() * dpr);
+                const int marginRight = qRound(shell->rightMargin() * dpr);
+                const int marginBottom = qRound(shell->bottomMargin() * dpr);
+                const int marginLeft = qRound(shell->leftMargin() * dpr);
+                const int w = qRound(panel->width() * dpr);
+                const int h = qRound(panel->height() * dpr);
+                QRect rect;
+                switch (edge) {
+                case PanelGeometry::EdgeTop:
+                    rect = QRect(leftPx + marginLeft, topPx + marginTop,
+                                 rightPx - leftPx - marginLeft - marginRight, h);
+                    break;
+                case PanelGeometry::EdgeBottom:
+                    rect = QRect(leftPx + marginLeft, bottomPx - h - marginBottom,
+                                 rightPx - leftPx - marginLeft - marginRight, h);
+                    break;
+                case PanelGeometry::EdgeLeft:
+                    // 与 Right 分支同序：屏幕边界与窗口尺寸/边距都先 ×dpr 再相减
+                    // （rightPx 已由 (sg.right()+1)*dpr 得到，这里用 leftPx 加边距，
+                    // 不构造 rightPx-leftPx 的二次取整）。高度跨度只做一次 qRound，
+                    // 避免 (bottom+1)*dpr 与 top*dpr 分别取整在 fractional dpr
+                    // （1.25/1.5）下相差 1px，导致避让判定抖动；y/高与 Right 逐字符
+                    // 同源。Left 的几何对称性由同一约定保证，无需反向换算。
+                    rect = QRect(leftPx + marginLeft, topPx + marginTop, w,
+                                 qRound((sg.height() - shell->topMargin()
+                                         - shell->bottomMargin()) * dpr));
+                    break;
+                case PanelGeometry::EdgeRight:
+                default:
+                    rect = QRect(rightPx - w - marginRight, topPx + marginTop, w,
+                                 qRound((sg.height() - shell->topMargin()
+                                         - shell->bottomMargin()) * dpr));
+                    break;
+                }
                 if (!rect.isEmpty()) {
                     m_panelRectCached = rect;
                     return rect;

@@ -24,6 +24,28 @@
             "permissions": "readwrite",
             "visibility": "private"
         },
+        "position": {
+            "value": "right",
+            "serial": 0,
+            "flags": [],
+            "name": "Widget toolbar position",
+            "name[zh_CN]": "小组件工具栏位置",
+            "description": "Where the widget toolbar docks: auto (follow the dde-shell dock position), top/bottom (horizontal four-row panel) or left/right (vertical panel). Default right; invalid or missing values fall back to right",
+            "description[zh_CN]": "小组件工具栏的贴边位置：auto（跟随 dde-shell 任务栏位置）、top/bottom（横向四行面板）、left/right（纵向面板）。默认 right；非法或缺失值回退到 right",
+            "permissions": "readwrite",
+            "visibility": "private"
+        },
+        "resolvedPosition": {
+            "value": "right",
+            "serial": 0,
+            "flags": [],
+            "name": "Last resolved position",
+            "name[zh_CN]": "上次解析的位置",
+            "description": "Internal cached result of the auto position resolution; keeps the panel stable during startup before the dock data is ready; not a user setting",
+            "description[zh_CN]": "auto 位置解析结果的内部缓存：dock 数据未就绪时让面板启动阶段保持稳定；不是用户设置",
+            "permissions": "readwrite",
+            "visibility": "private"
+        },
         "cardTransparent": {
             "value": false,
             "serial": 0,

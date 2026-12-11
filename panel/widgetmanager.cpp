@@ -28,6 +28,8 @@
 // 网格列数统一取自 WidgetGrid::kColumns
 static const char kManifestFile[] = "manifest.json";
 static const char kInstancesFile[] = "installed.json";
+// installed.json schema 版本：v2 增加 horizontal 槽位，顶层 gridX/gridY 恒为纵向镜像
+static constexpr int kInstancesSchemaVersion = 2;
 static const char kWidgetsDirName[] = "widgets";
 static const char kBuiltinPrefix[] = ":/widgets";
 
@@ -174,13 +176,22 @@ int WidgetManager::instanceRows(const QString &instanceId) const
 int WidgetManager::instanceGridX(const QString &instanceId) const
 {
     const Instance *inst = findInstance(instanceId);
-    return inst ? inst->gridX : -1;
+    return inst ? inst->gridXFor(m_orientation) : -1;
 }
 
 int WidgetManager::instanceGridY(const QString &instanceId) const
 {
     const Instance *inst = findInstance(instanceId);
-    return inst ? inst->gridY : -1;
+    return inst ? inst->gridYFor(m_orientation) : -1;
+}
+
+bool WidgetManager::instanceHidden(const QString &instanceId) const
+{
+    const Instance *inst = findInstance(instanceId);
+    if (!inst)
+        return true;
+    return m_orientation == WidgetTypes::PanelOrientation::Horizontal
+        && !inst->hasHorizontal;
 }
 
 bool WidgetManager::canDrop(const QString &instanceId, int gridX, int gridY) const
@@ -192,6 +203,13 @@ bool WidgetManager::canDrop(const QString &instanceId, int gridX, int gridY) con
     if (gridX < 0 || gridY < 0)
         return false;
 
+    // 横向严格四行、列数不限；纵向 4 列、行数不限
+    if (m_orientation == WidgetTypes::PanelOrientation::Horizontal) {
+        if (!inst->hasHorizontal)
+            return false;
+        return gridY + qBound(1, inst->rows, WidgetGrid::kHorizontalRows)
+            <= WidgetGrid::kHorizontalRows;
+    }
     return gridX + qBound(1, inst->cols, WidgetGrid::kColumns) <= WidgetGrid::kColumns;
 }
 
@@ -203,11 +221,11 @@ bool WidgetManager::moveInstance(const QString &instanceId, int gridX, int gridY
 
     const QList<Instance> backup = m_instances;
     // 双向联动避让：计算避让布局后把拖拽实例落位到目标格
-    QList<Instance> newLayout = WidgetGrid::computeAvoidance(m_instances, instanceId, gridX, gridY);
+    QList<Instance> newLayout = WidgetGrid::computeAvoidance(
+        m_instances, instanceId, gridX, gridY, m_orientation);
     for (Instance &entry : newLayout) {
         if (entry.instanceId == instanceId) {
-            entry.gridX = gridX;
-            entry.gridY = gridY;
+            entry.setGridFor(m_orientation, gridX, gridY);
             break;
         }
     }
@@ -227,15 +245,19 @@ QVariantList WidgetManager::previewMove(const QString &instanceId, int gridX, in
     if (!canDrop(instanceId, gridX, gridY))
         return QVariantList();
 
-    // 纯计算：不改动 m_instances，返回避让后的完整布局供 QML 实时预览
-    const QList<Instance> layout = WidgetGrid::computeAvoidance(m_instances, instanceId, gridX, gridY);
+    // 纯计算：不改动 m_instances，返回避让后的完整布局供 QML 实时预览。
+    // 坐标为当前方向的槽位，隐藏实例（横向 rows>4）原样返回、由 QML 跳过。
+    const QList<Instance> layout = WidgetGrid::computeAvoidance(
+        m_instances, instanceId, gridX, gridY, m_orientation);
     QVariantList result;
     result.reserve(layout.size());
     for (const Instance &inst : layout) {
         result.append(QVariantMap{
             {"instanceId", inst.instanceId},
-            {"gridX", inst.gridX},
-            {"gridY", inst.gridY},
+            {"gridX", inst.gridXFor(m_orientation)},
+            {"gridY", inst.gridYFor(m_orientation)},
+            {"hidden", m_orientation == WidgetTypes::PanelOrientation::Horizontal
+                           && !inst.hasHorizontal},
         });
     }
     return result;
@@ -245,10 +267,17 @@ void WidgetManager::autoArrangeAll()
 {
     const QList<Instance> backup = m_instances;
 
-    // 按当前视觉顺序（先 y 后 x）压实，而不是按实例清单顺序：
-    // 用户已手动摆整齐时，不会因为清单顺序与视觉顺序不一致而被无谓重排。
+    const bool horizontal = m_orientation == WidgetTypes::PanelOrientation::Horizontal;
+    // 按当前视觉顺序（纵向先 y 后 x；横向先 x 后 y）压实，而不是按实例清单
+    // 顺序：用户已手动摆整齐时，不会因为清单顺序与视觉顺序不一致而被无谓重排。
     QList<Instance> ordered = m_instances;
-    std::stable_sort(ordered.begin(), ordered.end(), [](const Instance &a, const Instance &b) {
+    std::stable_sort(ordered.begin(), ordered.end(), [horizontal](const Instance &a,
+                                                                 const Instance &b) {
+        if (horizontal) {
+            if (a.hGridX != b.hGridX)
+                return a.hGridX < b.hGridX;
+            return a.hGridY < b.hGridY;
+        }
         if (a.gridY != b.gridY)
             return a.gridY < b.gridY;
         return a.gridX < b.gridX;
@@ -257,20 +286,23 @@ void WidgetManager::autoArrangeAll()
     QList<Instance> placed;
     QList<Instance> packed = m_instances;
     for (const Instance &inst : ordered) {
+        // 横向隐藏实例（rows>4）不参与横向压实，保持隐藏
+        if (horizontal && !inst.hasHorizontal)
+            continue;
         Instance copy = inst;
-        WidgetGrid::placeFirstFree(copy, placed);
+        WidgetGrid::placeFirstFree(copy, placed, m_orientation);
         placed.append(copy);
         for (Instance &target : packed) {
             if (target.instanceId == copy.instanceId) {
-                target.gridX = copy.gridX;
-                target.gridY = copy.gridY;
+                target.setGridFor(m_orientation, copy.gridXFor(m_orientation),
+                                  copy.gridYFor(m_orientation));
                 break;
             }
         }
     }
 
     // 已经按同样规则压实：不重写文件、不发布局信号，避免“明明整齐还重排”。
-    if (WidgetGrid::layoutEquals(m_instances, packed))
+    if (WidgetGrid::layoutEquals(m_instances, packed, m_orientation))
         return;
 
     m_instances = packed;
@@ -318,13 +350,29 @@ bool WidgetManager::setInstanceSize(const QString &instanceId, int cols, int row
 
     cols = qBound(1, cols, WidgetGrid::kColumns);
     rows = qMax(1, rows);
+    // 横向严格四行：横向模式下拒绝把实例改成放不下的尺寸（数据与提示由
+    // 设置面板给出；此处守住状态机，避免产生"活动方向不可见"的实例）
+    if (m_orientation == WidgetTypes::PanelOrientation::Horizontal
+        && rows > WidgetGrid::kHorizontalRows) {
+        return false;
+    }
     if (inst->cols == cols && inst->rows == rows)
         return true;
 
     const QList<Instance> backup = m_instances;
     QList<Instance> newLayout = m_instances;
-    int targetX = inst->gridX < 0 ? 0 : qMin(inst->gridX, WidgetGrid::kColumns - cols);
-    int targetY = qMax(0, inst->gridY);
+
+    int targetX = 0;
+    int targetY = 0;
+    if (m_orientation == WidgetTypes::PanelOrientation::Horizontal) {
+        targetX = inst->hGridX < 0 ? 0 : qMax(0, inst->hGridX);
+        targetY = inst->hGridY < 0
+                      ? 0
+                      : qMin(inst->hGridY, WidgetGrid::kHorizontalRows - rows);
+    } else {
+        targetX = inst->gridX < 0 ? 0 : qMin(inst->gridX, WidgetGrid::kColumns - cols);
+        targetY = qMax(0, inst->gridY);
+    }
 
     for (Instance &entry : newLayout) {
         if (entry.instanceId == instanceId) {
@@ -335,16 +383,28 @@ bool WidgetManager::setInstanceSize(const QString &instanceId, int cols, int row
     }
 
     // 以新的目标矩形做双向联动避让，保证扩大尺寸时不与其它实例重叠。
-    newLayout = WidgetGrid::computeAvoidance(newLayout, instanceId, targetX, targetY);
+    newLayout = WidgetGrid::computeAvoidance(newLayout, instanceId, targetX, targetY,
+                                             m_orientation);
     for (Instance &entry : newLayout) {
         if (entry.instanceId == instanceId) {
-            entry.gridX = targetX;
-            entry.gridY = targetY;
+            entry.setGridFor(m_orientation, targetX, targetY);
             break;
         }
     }
-
     m_instances = newLayout;
+
+    // 尺寸为横纵共享：另一个方向也要规范化，否则切回旧方向会越界/重叠。
+    // 固定被改尺寸的实例，其余实例按该方向重新避让；不能只处理活动方向。
+    {
+        const WidgetTypes::PanelOrientation other =
+            m_orientation == WidgetTypes::PanelOrientation::Horizontal
+                ? WidgetTypes::PanelOrientation::Vertical
+                : WidgetTypes::PanelOrientation::Horizontal;
+        normalizeOrientation(other, false);
+    }
+
+    // 两个方向的布局都只在内存里改完后单次落盘；失败整体回滚，避免
+    // “另一方向已落盘、活动方向回滚”的半新半旧状态。
     if (!saveInstances()) {
         m_instances = backup;
         qWarning() << "setInstanceSize: failed to save, rolled back";
@@ -495,8 +555,19 @@ bool WidgetManager::addWidget(const QString &widgetId)
     inst.cols = w->defaultSize.width();
     inst.rows = w->defaultSize.height();
 
-    // 放入首个空闲格，不移动现有实例
-    WidgetGrid::placeFirstFree(inst, m_instances);
+    // 横向严格四行：默认尺寸放不下的第三方组件拒绝添加（提示由 QML 给出），
+    // 避免添加后立即在活动方向不可见。
+    if (m_orientation == WidgetTypes::PanelOrientation::Horizontal
+        && w->defaultSize.height() > WidgetGrid::kHorizontalRows) {
+        DEBUG_WARNING(widgetmanager,  QString("widget too tall for horizontal mode: %1").arg(widgetId));
+        qWarning() << "addWidget: widget too tall for horizontal mode" << widgetId;
+        return false;
+    }
+
+    // 放入首个空闲格，不移动现有实例。两个方向分别分配槽位：位置可能随时
+    // 切换（自动跟随任务栏），添加时就把两个方向的落点定好，切换零意外。
+    WidgetGrid::placeFirstFree(inst, m_instances, WidgetTypes::PanelOrientation::Vertical);
+    WidgetGrid::placeFirstFree(inst, m_instances, WidgetTypes::PanelOrientation::Horizontal);
     m_instances.append(inst);
     if (!saveInstances()) {
         m_instances.removeLast();
@@ -793,6 +864,7 @@ WidgetManager::WidgetInfo WidgetManager::readManifest(const QString &dir, bool b
 bool WidgetManager::loadInstances()
 {
     m_instances.clear();
+    m_loadedSchemaVersion = kInstancesSchemaVersion;   // 首次运行按最新版处理
     QFile f(m_instancesFile);
     if (!f.exists())
         return true;   // 首次运行，无清单
@@ -800,7 +872,10 @@ bool WidgetManager::loadInstances()
         return false;
 
     const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
-    const QJsonArray arr = doc.object().value("instances").toArray();
+    const QJsonObject root = doc.object();
+    // 缺省 version 视为 v1（旧构建从未写过 version 之外的字段，但保守处理）
+    m_loadedSchemaVersion = root.contains("version") ? root.value("version").toInt(1) : 1;
+    const QJsonArray arr = root.value("instances").toArray();
     for (const QJsonValue &v : arr) {
         if (v.isObject()) {
             const Instance inst = instanceFromJson(v.toObject());
@@ -818,7 +893,9 @@ bool WidgetManager::saveInstances() const
         arr.append(instanceToJson(inst));
 
     QJsonObject root;
-    root.insert("version", 1);
+    // schema v2：顶层 gridX/gridY 恒为纵向槽位（旧构建的降级镜像），
+    // 横向槽位另存 horizontal 对象；旧构建忽略未知字段、仍读纵向布局。
+    root.insert("version", kInstancesSchemaVersion);
     root.insert("instances", arr);
 
     // 原子写：先写临时文件再 rename，避免崩溃损坏清单
@@ -834,81 +911,90 @@ bool WidgetManager::saveInstances() const
     return QFile::rename(tmpFile, m_instancesFile);
 }
 
+void WidgetManager::setOrientation(WidgetTypes::PanelOrientation orientation)
+{
+    if (m_orientation == orientation)
+        return;
+    m_orientation = orientation;
+    // 切换方向时对目标方向完整规范化：尺寸是横纵共享的，另一方向可能因
+    // 尺寸变化而越界/重叠；这里修完再发信号，QML 拿到的一定是合法布局。
+    normalizeOrientation(orientation);
+    Q_EMIT layoutChanged();
+}
+
 void WidgetManager::normalizeLayout()
 {
     const QList<Instance> before = m_instances;
+    normalizeVertical();
+    normalizeHorizontal();
 
-    // 一次性数据修复：越界/负坐标实例重新放入首个空闲格（不移动其它实例）
-    QList<Instance> fixed;
-    for (const Instance &inst : m_instances) {
-        Instance copy = inst;
-        // 兼容旧清单或 manifest 变更：不支持的尺寸回退到组件默认尺寸。
-        if (const WidgetInfo *w = findWidget(copy.widgetId)) {
-            if (!w->supportedSizes.contains(QSize(qBound(1, copy.cols, WidgetGrid::kColumns),
-                                                 qMax(1, copy.rows)))) {
-                copy.cols = w->defaultSize.width();
-                copy.rows = w->defaultSize.height();
+    // 启动迁移/修复落盘：布局被修正，或旧 schema（version<2）需要升级时写回。
+    // 只读兼容旧清单不够 —— 旧构建写回时会丢掉横向槽位，必须尽早升级到 v2。
+    // 写入失败仅告警、不阻断启动（内存布局仍可用，下次启动会重试）。
+    const bool layoutChanged
+        = !WidgetGrid::layoutEquals(before, m_instances, WidgetTypes::PanelOrientation::Vertical)
+        || !WidgetGrid::layoutEquals(before, m_instances, WidgetTypes::PanelOrientation::Horizontal);
+    if ((layoutChanged || m_loadedSchemaVersion < kInstancesSchemaVersion)
+        && !saveInstances()) {
+        qWarning() << "normalizeLayout: failed to persist migrated/repared layout";
+    } else {
+        m_loadedSchemaVersion = kInstancesSchemaVersion;
+    }
+}
+
+void WidgetManager::normalizeOrientation(WidgetTypes::PanelOrientation orientation, bool persist)
+{
+    const QList<Instance> before = m_instances;
+    if (orientation == WidgetTypes::PanelOrientation::Horizontal)
+        normalizeHorizontal();
+    else
+        normalizeVertical();
+    if (persist && !WidgetGrid::layoutEquals(before, m_instances, orientation)
+        && !saveInstances()) {
+        qWarning() << "normalizeOrientation: failed to save normalized layout";
+    }
+}
+
+void WidgetManager::normalizeVertical()
+{
+    // 兼容旧清单或 manifest 变更：不支持的尺寸回退到组件默认尺寸（两方向共享）。
+    for (Instance &inst : m_instances) {
+        if (const WidgetInfo *w = findWidget(inst.widgetId)) {
+            if (!w->supportedSizes.contains(QSize(qBound(1, inst.cols, WidgetGrid::kColumns),
+                                                 qMax(1, inst.rows)))) {
+                inst.cols = w->defaultSize.width();
+                inst.rows = w->defaultSize.height();
             }
         }
-        const QRect rect = WidgetGrid::instanceRect(copy);
-        if (copy.gridX < 0 || copy.gridY < 0
-            || copy.gridX + rect.width() > WidgetGrid::kColumns) {
-            WidgetGrid::placeFirstFree(copy, fixed);
-        }
-        fixed.append(copy);
     }
-    m_instances = fixed;
+    m_instances = WidgetGrid::normalize(m_instances,
+                                        WidgetTypes::PanelOrientation::Vertical);
+}
 
-    // 持久化数据中残留的重叠：按列表顺序固定靠前者，让其它实例双向避让
-    const int maxPasses = m_instances.size() + 1;
-    for (int pass = 0; pass < maxPasses; ++pass) {
-        bool overlap = false;
-        QString anchorId;
-        int anchorX = 0;
-        int anchorY = 0;
-        for (int i = 0; i < m_instances.size() && !overlap; ++i) {
-            const QRect a = WidgetGrid::instanceRect(m_instances.at(i));
-            for (int j = i + 1; j < m_instances.size(); ++j) {
-                if (a.intersects(WidgetGrid::instanceRect(m_instances.at(j)))) {
-                    anchorId = m_instances.at(i).instanceId;
-                    anchorX = m_instances.at(i).gridX;
-                    anchorY = m_instances.at(i).gridY;
-                    overlap = true;
-                    break;
-                }
+void WidgetManager::normalizeHorizontal()
+{
+    // 尺寸兜底与纵向共用同一份 cols/rows；横向 rows>4 的实例由 normalize 隐藏。
+    for (Instance &inst : m_instances) {
+        if (const WidgetInfo *w = findWidget(inst.widgetId)) {
+            if (!w->supportedSizes.contains(QSize(qBound(1, inst.cols, WidgetGrid::kColumns),
+                                                 qMax(1, inst.rows)))) {
+                inst.cols = w->defaultSize.width();
+                inst.rows = w->defaultSize.height();
             }
         }
-        if (!overlap)
-            break;
-        m_instances = WidgetGrid::computeAvoidance(m_instances, anchorId, anchorX, anchorY);
     }
-
-    if (!WidgetGrid::layoutEquals(before, m_instances))
-        saveInstances();
+    m_instances = WidgetGrid::normalize(m_instances,
+                                        WidgetTypes::PanelOrientation::Horizontal);
 }
 
 WidgetManager::Instance WidgetManager::instanceFromJson(const QJsonObject &obj)
 {
-    Instance inst;
-    inst.instanceId = obj.value("instanceId").toString();
-    inst.widgetId = obj.value("widgetId").toString();
-    inst.gridX = obj.value("gridX").toInt(-1);
-    inst.gridY = obj.value("gridY").toInt(-1);
-    inst.cols = obj.value("cols").toInt(2);
-    inst.rows = obj.value("rows").toInt(2);
-    return inst;
+    return WidgetTypes::instanceFromJson(obj);
 }
 
 QJsonObject WidgetManager::instanceToJson(const Instance &inst)
 {
-    QJsonObject obj;
-    obj.insert("instanceId", inst.instanceId);
-    obj.insert("widgetId", inst.widgetId);
-    obj.insert("gridX", inst.gridX);
-    obj.insert("gridY", inst.gridY);
-    obj.insert("cols", inst.cols);
-    obj.insert("rows", inst.rows);
-    return obj;
+    return WidgetTypes::instanceToJson(inst);
 }
 
 const WidgetManager::WidgetInfo *WidgetManager::findWidget(const QString &widgetId) const
