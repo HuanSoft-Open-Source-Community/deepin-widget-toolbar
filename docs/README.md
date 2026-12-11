@@ -17,8 +17,9 @@ A Vista-style widget toolbar for the deepin desktop, built on the dde-shell plug
 
 ## ✨ Features
 
-- **📐 Side panel**: a permanent sidebar on the right edge, the same width as the notification center (380 px).
-- **🧩 Widget grid**: a 4-column grid with unlimited vertical scrolling; widgets occupy `cols × rows` cells.
+- **📐 Side panel**: a permanent panel, 380 px wide on the left/right edges (the same width as the notification center); on the top/bottom edges it becomes a horizontal strip spanning the screen width.
+- **🧩 Widget grid**: the orientation follows the panel position. Left/right use a 4-column grid with unlimited vertical scrolling; top/bottom use exactly 4 rows, filled column by column from left to right, with horizontal scrolling. Widgets occupy `cols × rows` cells in both orientations, and card pixels and the name below each card stay unchanged.
+- **📍 Position**: one setting — **Auto / Top / Bottom / Left / Right**. Top and bottom switch the panel to the horizontal four-row layout; left and right keep the vertical layout. **Auto** follows the dde-shell dock position (its DConfig first, the dock applet as fallback) and re-resolves when the dock moves or restarts. Invalid or missing values fall back to **right**. The default is **Right** (the classic vertical side panel); **Auto** is opt-in.
 - **🖱️ Drag & arrange**: long-press to drag a widget to any cell; positions persist without forced reflow. Other widgets make room while you drag, and a drop preview shows where it will land. The bottom-left **Arrange** button packs everything to the top-left.
 - **➕ Add widgets**: the bottom **Add** button opens a popup of built-in and installed widgets, with `.dwpkg` (tar.xz) import and third-party uninstall. The first time you add a widget that needs network or location access, you are asked for consent; the choice is remembered. Location consent only enables automatic positioning — choosing a city manually in the widget settings never needs it.
 - **🖱️ Widget menu**: right-click a widget to change its size, run its actions, open its settings, or remove it.
@@ -29,7 +30,7 @@ A Vista-style widget toolbar for the deepin desktop, built on the dde-shell plug
 - **📌 Pin / unpin**: the header button toggles between always-on-top and "can be covered by normal windows".
 - **🫥 Avoidance**: the panel hides while the multitask view is open or while another DDE surface (notification center, control center, launcher, etc.) overlaps it, and returns when they close. Overlap detection is X11-only.
 - **🔘 Dock button**: a tray button shows or hides the panel — the only way to toggle it; it never auto-hides on focus loss.
-- **💾 State persistence**: panel settings are stored in DConfig and restored on restart; widget instances live in `~/.local/share/org.deepin.ds.widgettoolbar/installed.json`.
+- **💾 State persistence**: panel settings are stored in DConfig and restored on restart; widget instances live in `~/.local/share/org.deepin.ds.widgettoolbar/installed.json`. Each instance keeps an independent slot for both orientations (schema v2), so switching direction never drops a widget, and older builds can still read the vertical layout from the legacy top-level coordinates.
 - **🐞 Debug logging**: with debug mode on, logs are written to `~/.cache/logs/deepin-widget-toolbar/` (one file per run, rolling over every 2500 lines). Off by default; the directory is plain user cache and can be deleted at any time.
 - **🌐 i18n**: 23 translation catalogs; untranslated strings fall back to the English source.
 - **🖥️ Multi-screen**: the panel follows the screen where the dock resides.
@@ -90,20 +91,22 @@ dde-dconfig reset -a org.deepin.dde.shell -r org.deepin.ds.widgettoolbar -k card
 
 1. Click the widget-toolbar button in the dock tray to show or hide the panel.
 2. Click the pin button in the header to toggle pinned (always above other windows) / unpinned (can be covered). The state survives a restart.
-3. Drag cards to rearrange them; use the **Arrange** button to pack them to the top-left.
-4. Right-click a card for its menu, or the panel background for panel settings.
+3. Drag cards to rearrange them; use the **Arrange** button to pack them to the top-left (vertical) or to the leftmost columns (horizontal). In horizontal mode the title and pin button sit vertically on the left edge, and the arrange/add buttons vertically on the right edge, so the grid keeps all four rows.
+4. Right-click a card for its menu, or the panel background for panel settings. **Settings → Position** switches between Auto / Top / Bottom / Left / Right.
 5. To troubleshoot, enable **Settings → Enable debug mode**. Logs land in `~/.cache/logs/deepin-widget-toolbar/`, one file per run. Turn the switch off to stop writing entirely.
 
 ## ⚠️ Known limitations
 
 - **Unpinned mode no longer reserves work area**: the panel does not declare an exclusion zone when unpinned, so fullscreen and maximized windows no longer leave black bars at the screen edges.
 - **Desktop icons do not dodge the panel**: dde-desktop computes its area from the screen geometry minus the dock only, so an unpinned panel can cover the rightmost column of icons. Fixing this requires a change in dde-file-manager, outside this plugin.
+- **Third-party widgets taller than 4 rows**: in horizontal mode they cannot fit the strict four-row grid, so they are hidden and the settings panel shows how many; switching to Left/Right restores them, and no instance or data is lost.
 - **Weather auto-location is best-effort**: the "current location" label is not reverse geocoding. GeoClue may return no place name or only a source label; the card then falls back to the nearest region in its offline library (within 50 km), or to formatted coordinates. An IP-based fix can be coarse. Automatic location needs GeoClue2 and your consent; without them the card shows Beijing. Picking a city manually needs neither.
 
 ## ✅ Verification
 
 - The panel appears on the right edge, 380 px wide, with a title and a pin button; the dock button toggles it and follows its state.
 - Cards are laid out in 4 columns, drag to any cell persists, and **Arrange** packs them to the top-left.
+- Switching **Position** to Top/Bottom turns the panel into a screen-wide horizontal strip with exactly four rows filled left to right; the title/pin rail is on the left, arrange/add on the right; switching back to Left/Right restores the vertical layout without overlap or lost widgets.
 - Right-click offers the sizes and actions declared by each widget; settings apply immediately and survive a restart.
 - Pinning keeps the panel above other windows; the panel hides during multitask view and when DDE surfaces overlap it (X11).
 - Clicking outside the panel does not close it; card names show below cards with tooltips for elided text.

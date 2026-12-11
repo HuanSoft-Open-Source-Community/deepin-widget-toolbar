@@ -4,6 +4,8 @@
 
 #include "windowguard.h"
 
+#include "widgettypes.h"
+
 #include <dlayershellwindow.h>
 #include <dsglobal.h>
 
@@ -55,16 +57,23 @@ void WindowGuard::attach(QQuickWindow *window)
         // X11 下边距由 0 变为正确值后，模拟层可能不按最新边距重放窗口几何，
         // 这里监听边距变化直接重算锚定几何（enforceFrameless 内部仅 xcb 生效）。
         connect(shell, &DLayerShellWindow::marginsChanged, this, &WindowGuard::enforceFrameless);
+        // 契约 R4：方向切换会整体替换 anchors（左右 ↔ 上下），模拟层不保证在
+        // anchors 变化后立即重放窗口几何；这里同样直接重算一次（仅 xcb 生效）。
+        connect(shell, &DLayerShellWindow::anchorsChanged, this, &WindowGuard::enforceFrameless);
         // QML 端的边距绑定在组件完成阶段才求值，而本 attach()（rootObjectChanged 时触发）
         // 早于该阶段：窗口首次映射前若边距仍为 0，模拟层/几何守护会以 0 边距计算几何，
         // 面板被拉满全高（首次打开时上下边距为 0）。这里先按 contentPadding（main.qml 中
         // 的常量，现为 10，如修改需同步）下限补齐，任何求值顺序下都不会出现 0 边距。
+        // 四边通用：面板可能锚定在任意一边（上/下/左/右），四条边距都不能是 0
+        // （当前未使用的边距无副作用，锚定公式只读对应方向的两条）。
         if (shell->topMargin() == 0)
             shell->setTopMargin(kDefaultMargin);
         if (shell->rightMargin() == 0)
             shell->setRightMargin(kDefaultMargin);
         if (shell->bottomMargin() == 0)
             shell->setBottomMargin(kDefaultMargin);
+        if (shell->leftMargin() == 0)
+            shell->setLeftMargin(kDefaultMargin);
     }
     enforceFrameless();
     m_geometryTicks = 0;
@@ -179,22 +188,41 @@ void WindowGuard::enforceFrameless()
     enforceMotifHints();
     // 兜底：X11 LayerShellEmulation 的 onPositionChanged 依赖 QWindow::screen()
     // 与 marginsChanged 时序，窗口 hide/show 重建后可能不按最新边距放置窗口
-    // （实测 margins 正确但窗口几何停留在旧值）。这里按 main.qml 固定的
-    // anchors（Right|Top|Bottom）+ DLayerShellWindow 当前边距直接计算并设置，
-    // 与模拟器公式一致，只在窗口事件（显示/曝光/重建）时执行，无循环风险。
+    // （实测 margins 正确但窗口几何停留在旧值）。这里按 DLayerShellWindow 当前
+    // anchors + 边距用统一的四边公式（widgettypes.h 的 PanelGeometry）直接计算并设置；Right
+    // 分支与改动前的 x/y/h 公式逐字符等价。只在窗口事件（显示/曝光/重建）时
+    // 执行，无循环风险。
     if (auto *shell = DLayerShellWindow::get(m_window)) {
         if (QScreen *screen = m_window->screen()) {
             const QRect sg = screen->geometry();
-            const int w = m_window->width();
-            const int h = sg.height() - shell->topMargin() - shell->bottomMargin();
-            const int x = sg.right() + 1 - w - shell->rightMargin();
-            const int y = sg.top() + shell->topMargin();
-            const QRect target(x, y, w, h);
+            const PanelGeometry::Edge edge =
+                PanelGeometry::edgeFromAnchors(shell->anchors().toInt());
+            // 纵向边（Left/Right）由屏幕高度决定高度，横向边（Top/Bottom）由
+            // 屏幕宽度决定宽度；另一轴取窗口当前内容尺寸。
+            const bool horizontal = PanelGeometry::isHorizontalEdge(edge);
+            // 首帧（QML 尺寸绑定尚未求值、窗口刚重建）内容尺寸可能为 0：横向边
+            // 以 0 高、纵向边以 0 宽算出的目标几何是错误几何（Top/Bottom 会被压成
+            // 零高），不是待校准的中间态。直接跳过几何校正（窗口类型/flags 已在上方
+            // 恢复），交给 250ms 校准轮询与尺寸确定后的 Resize 事件重算。
+            const int contentWidth = m_window->width();
+            const int contentHeight = m_window->height();
+            if (horizontal ? contentHeight <= 0 : contentWidth <= 0) {
+                qWarning().noquote() << "widgettoolbar: skip geometry correction,"
+                    << "window content size not ready:"
+                    << QSize(contentWidth, contentHeight) << "edge:" << int(edge);
+                return;
+            }
+            const QRect target = PanelGeometry::panelRect(
+                edge, sg, horizontal ? 0 : contentWidth,
+                horizontal ? contentHeight : 0, shell->topMargin(),
+                shell->rightMargin(), shell->bottomMargin(), shell->leftMargin());
             if (m_window->geometry() != target) {
                 qWarning().noquote() << "widgettoolbar: correcting X11 geometry"
                     << m_window->geometry() << "->" << target
-                    << "margins(top/right/bottom):" << shell->topMargin()
-                    << shell->rightMargin() << shell->bottomMargin()
+                    << "edge:" << int(edge) << "margins(top/right/bottom/left):"
+                    << shell->topMargin() << shell->rightMargin()
+                    << shell->bottomMargin() << shell->leftMargin()
+                    << "anchors:" << shell->anchors().toInt()
                     << "screen:" << sg;
                 m_window->setGeometry(target);
             }
@@ -372,8 +400,10 @@ bool WindowGuard::eventFilter(QObject *watched, QEvent *event)
         // 延迟到事件处理完成后统一恢复，避免在事件派发中递归修改窗口状态。
         case QEvent::Show:
             if (auto *shell = DLayerShellWindow::get(m_window)) {
-                qWarning().noquote() << "widgettoolbar: window shown, margins(top/right/bottom):"
-                    << shell->topMargin() << shell->rightMargin() << shell->bottomMargin()
+                qWarning().noquote() << "widgettoolbar: window shown, margins(top/right/bottom/left):"
+                    << shell->topMargin() << shell->rightMargin()
+                    << shell->bottomMargin() << shell->leftMargin()
+                    << "anchors:" << shell->anchors().toInt()
                     << "geometry:" << m_window->geometry();
             }
             m_geometryTicks = 0;
@@ -387,6 +417,12 @@ bool WindowGuard::eventFilter(QObject *watched, QEvent *event)
             break;
         case QEvent::Expose:
             QTimer::singleShot(0, this, &WindowGuard::enforceFrameless);
+            break;
+        // 尺寸从"未就绪"变为有效（首帧内容尺寸为 0 时 enforceFrameless 会跳过几何
+        // 校正）或方向切换改变面板高/宽后，立即补一次校正，无需等下一个轮询 tick。
+        // setGeometry 同一目标不会再次触发 Resize（几何相等即不再设置），无循环。
+        case QEvent::Resize:
+            enforceFrameless();
             break;
         case QEvent::PlatformSurface: {
             auto *surfaceEvent = static_cast<QPlatformSurfaceEvent *>(event);

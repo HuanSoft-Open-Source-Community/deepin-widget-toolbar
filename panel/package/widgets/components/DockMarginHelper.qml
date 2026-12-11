@@ -7,7 +7,8 @@ import org.deepin.ds 1.0
 
 // 面板与任务栏之间的间距计算（原 main.qml 中的边距逻辑）：
 // 动态跟随任务栏位置——dock 在底部→面板在其上方、顶部→面板在其下方、
-// 右侧→面板整体左移（dock 在其它屏幕时不处理）。
+// 右侧→面板整体左移、左侧→面板整体右移（dock 在其它屏幕时不处理）。
+// 四条边距（top/right/bottom/left）都提供，主面板按自身位置只取对应方向的边距。
 //
 // 分工（两段式，缺一不可）：
 //  1) dock applet 对象由本组件的有界轮询"取得"。DS.applet() 是函数调用，其返回值
@@ -43,6 +44,13 @@ Item {
     readonly property int topMargin: desiredMargin(0)
     readonly property int rightMargin: desiredMargin(1)
     readonly property int bottomMargin: desiredMargin(2)
+    readonly property int leftMargin: desiredMargin(3)
+
+    // dock 当前贴边位置（同 dde-shell：0=Top 1=Right 2=Bottom 3=Left，-1=未知）。
+    // 主面板 auto 位置模式下作为 DConfig 读不到时的后备（Panel.dockPositionFallback）。
+    readonly property int dockPosition: (root.dockApplet
+        && typeof root.dockApplet.position === "number")
+        ? root.dockApplet.position : -1
 
     // dock 位置枚举与 dde-shell dock 一致：0=Top 1=Right 2=Bottom 3=Left。
     // applet 必须作为参数显式传入：在函数体内读它的属性即建立本绑定的依赖，
@@ -108,8 +116,12 @@ Item {
                 let visibleHeight = Math.max(0, screenGeometry.y + screenGeometry.height - dockGeometry.y)
                 return Math.min(visibleHeight, dockGeometry.height)
             }
+            case 3: { // DOCK_LEFT：面板整体右移（面板在左边缘时）
+                let visibleWidth = Math.max(0, dockGeometry.x + dockGeometry.width - screenGeometry.x)
+                return Math.min(visibleWidth, dockGeometry.width)
+            }
         }
-        // dock 在左侧（position=3）或未知位置：面板在屏幕右侧不与任务栏重叠，无需处理
+        // 未知位置：不做偏移（面板与任务栏是否重叠交由屏幕可用区域处理）
         return 0
     }
 

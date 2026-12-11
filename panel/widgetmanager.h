@@ -35,6 +35,12 @@ public:
     // 初始化：扫描小组件、加载实例清单
     void init();
 
+    // 当前生效方向（由面板位置推导，见 WidgetToolbarPanel）。
+    // 所有带坐标的 Q_INVOKABLE 都按当前方向读写对应槽位：
+    // 纵向用 gridX/gridY，横向用 hGridX/hGridY（见 WidgetTypes::WidgetInstance）。
+    void setOrientation(WidgetTypes::PanelOrientation orientation);
+    WidgetTypes::PanelOrientation orientation() const { return m_orientation; }
+
     // 内置 + 已安装第三方 的可添加列表
     QList<WidgetInfo> availableWidgets() const;
     QList<Instance> instances() const;
@@ -56,6 +62,9 @@ public:
     Q_INVOKABLE int instanceRows(const QString &instanceId) const;
     Q_INVOKABLE int instanceGridX(const QString &instanceId) const;
     Q_INVOKABLE int instanceGridY(const QString &instanceId) const;
+    // 该实例在当前方向是否隐藏（横向四行放不下 rows>4 的第三方尺寸时隐藏，
+    // 数据保留、切回纵向照常显示）
+    Q_INVOKABLE bool instanceHidden(const QString &instanceId) const;
     // 拖放目标是否可用：仅校验网格边界（占用格允许落位，冲突由避让解决）
     Q_INVOKABLE bool canDrop(const QString &instanceId, int gridX, int gridY) const;
     // 拖拽中实时预览：计算并返回避让后的完整布局（不修改持久状态）；越界返回空列表
@@ -67,7 +76,9 @@ public:
     // 组件允许的尺寸预设（QVariantList of {"cols":n,"rows":m}）
     Q_INVOKABLE QVariantList supportedSizes(const QString &widgetId) const;
     Q_INVOKABLE bool isSizeSupported(const QString &widgetId, int cols, int rows) const;
-    // 修改实例占位尺寸：保持左上角偏好位置，冲突时联动避让并持久化
+    // 修改实例占位尺寸：保持左上角偏好位置，冲突时联动避让并持久化。
+    // 横向模式下拒绝 rows>4（横向严格四行，见 WidgetGrid::kHorizontalRows）；
+    // 尺寸为横纵共享，改完后对**两个方向**都做规范化，保证切回旧方向不重叠。
     Q_INVOKABLE bool setInstanceSize(const QString &instanceId, int cols, int rows);
     // 实例配置面板：schema + 当前值 + 保存（按实例持久化）
     Q_INVOKABLE QVariantList widgetSettingsSchema(const QString &widgetId) const;
@@ -118,8 +129,13 @@ private:
     bool loadInstances();
     bool saveInstances() const;
     // 加载后一次性规范化（越界/重叠修复），仅在布局变化时写回；
-    // 空闲槽搜索与双向避让算法在 WidgetGrid
+    // 空闲槽搜索与双向避让算法在 WidgetGrid。两个方向各自独立规范化，
+    // 保证任意时刻切换方向都能直接落位。
     void normalizeLayout();
+    // persist=false 供 setInstanceSize 使用：两个方向都改完只落盘一次
+    void normalizeOrientation(WidgetTypes::PanelOrientation orientation, bool persist = true);
+    void normalizeVertical();
+    void normalizeHorizontal();
     const WidgetInfo *findWidget(const QString &widgetId) const;
     WidgetInfo *findWidget(const QString &widgetId);
     const Instance *findInstance(const QString &instanceId) const;
@@ -133,6 +149,9 @@ private:
     QString m_instancesFile;
     QList<WidgetInfo> m_widgets;
     QList<Instance> m_instances;
+    // 加载到的 schema 版本（无文件/新文件为最新版）；<2 表示需要迁移落盘
+    int m_loadedSchemaVersion = 2;
+    WidgetTypes::PanelOrientation m_orientation = WidgetTypes::PanelOrientation::Vertical;
     // 各组件 manifest 声明的自定义右键动作（key 为 widgetId），scanWidgets 时重建
     QHash<QString, QVariantList> m_widgetActions;
     // 各组件是否声明 requiresNetwork（key 为 widgetId），与 m_widgetActions

@@ -6,6 +6,7 @@
 
 #include "debuglogger.h"
 #include "panelavoidwatcher.h"
+#include "widgettypes.h"
 #include "windowguard.h"
 
 #include "audiovisualizer.h"
@@ -32,10 +33,42 @@
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QDebug>
+#include <QScreen>
+#include <QTimer>
 #include <QQuickImageProvider>
 #include <QQuickWindow>
 #include <QQmlEngine>
 #include <QtQml/qqml.h>
+
+namespace {
+
+// dde-shell dock 的 DConfig 把 Position 存成 "top/right/bottom/left"。
+// 读不到/非法时返回 Auto，让调用方继续走 applet 后备与上次解析结果。
+WidgetTypes::PanelPosition dockPositionFromConfig(DConfig *dockConfig)
+{
+    if (!dockConfig || !dockConfig->isValid())
+        return WidgetTypes::PanelPosition::Auto;
+    const QString value = dockConfig->value(QStringLiteral("Position")).toString();
+    return WidgetTypes::positionFromString(value, WidgetTypes::PanelPosition::Auto);
+}
+
+PanelGeometry::Edge edgeForPosition(WidgetTypes::PanelPosition position)
+{
+    switch (position) {
+    case WidgetTypes::PanelPosition::Top:
+        return PanelGeometry::EdgeTop;
+    case WidgetTypes::PanelPosition::Bottom:
+        return PanelGeometry::EdgeBottom;
+    case WidgetTypes::PanelPosition::Left:
+        return PanelGeometry::EdgeLeft;
+    case WidgetTypes::PanelPosition::Right:
+    case WidgetTypes::PanelPosition::Auto:
+    default:
+        return PanelGeometry::EdgeRight;
+    }
+}
+
+} // namespace
 
 // D-Bus 服务：面板显隐与置顶状态通过 session bus 暴露给 dde-dock 托盘触发按钮
 // （托盘插件运行在 trayplugin-loader fork 的独立进程中，跨进程唯一可靠通道）
@@ -54,6 +87,7 @@ WidgetToolbarPanel::~WidgetToolbarPanel()
         QString(), QStringLiteral("/KWin"), QStringLiteral("org.kde.KWin"),
         QStringLiteral("MultitaskStateChanged"), this,
         SLOT(onMultitaskStateChanged(bool)));
+    delete m_dockConfig;
     delete m_config;
 }
 
@@ -146,6 +180,59 @@ bool WidgetToolbarPanel::init()
         m_location->setAllowed(m_locationConsentGranted);
     }
 
+    // 位置设置：单一选项 auto/top/bottom/left/right，方向由它推导。默认 right
+    // 保持旧版右侧纵向面板的既有行为；非法/缺失同样回退 right。
+    const QString rawPosition =
+        m_config && m_config->isValid()
+            ? m_config->value(QStringLiteral("position"), QStringLiteral("right")).toString()
+            : QStringLiteral("right");
+    m_positionSetting = WidgetTypes::positionFromString(rawPosition);
+    // 非法值只告警一次（启动时读到的持久化值），随后按 right 处理。
+    const QString normalizedRaw = rawPosition.trimmed().toLower();
+    if (!normalizedRaw.isEmpty()
+        && normalizedRaw != WidgetTypes::positionToString(m_positionSetting)) {
+        qWarning() << "invalid widget toolbar position" << rawPosition
+                   << "in DConfig, falling back to right";
+    }
+    m_lastResolvedPosition = WidgetTypes::positionFromString(
+        m_config && m_config->isValid()
+            ? m_config->value(QStringLiteral("resolvedPosition"),
+                              QStringLiteral("right")).toString()
+            : QStringLiteral("right"));
+    if (m_lastResolvedPosition == WidgetTypes::PanelPosition::Auto)
+        m_lastResolvedPosition = WidgetTypes::kDefaultPanelPosition;
+
+    // auto 模式的首选源：dde-shell dock 的 DConfig（dock 位置变化即时可见）；
+    // 不可用时用 QML 注入的 DS.applet dock position 后备。
+    m_dockConfig = DConfig::create("org.deepin.dde.shell", "org.deepin.ds.dock");
+    if (m_dockConfig && m_dockConfig->isValid()) {
+        connect(m_dockConfig, &DConfig::valueChanged, this, [this](const QString &key) {
+            if (key == QLatin1String("Position")
+                && m_positionSetting == WidgetTypes::PanelPosition::Auto) {
+                resolvePosition();
+            }
+        });
+    } else {
+        qWarning() << "dock DConfig unavailable, auto position falls back to applet position";
+    }
+    m_autoReadyTimer = new QTimer(this);
+    m_autoReadyTimer->setSingleShot(true);
+    m_autoReadyTimer->setInterval(3000);
+    connect(m_autoReadyTimer, &QTimer::timeout, this, [this]() {
+        // 就绪门超时：允许面板按当前（上次解析）位置显示；dock 数据随后到达
+        // 仍会触发解析并纠正。见 positionReady。
+        markPositionReady();
+        if (m_positionSetting == WidgetTypes::PanelPosition::Auto)
+            resolvePosition();
+    });
+    // 显式位置恒就绪；auto 需要等 dock 源（或 3 秒超时）。resolvePosition()
+    // 已能从 DConfig/后备取到具体边时会立即打开就绪门。
+    m_positionReady = m_positionSetting != WidgetTypes::PanelPosition::Auto;
+    if (m_positionSetting == WidgetTypes::PanelPosition::Auto)
+        m_autoReadyTimer->start();
+    resolvePosition();
+
+
     // 调试模式：缺省关闭，只有开启时 DebugLogger 才向磁盘写日志（见 debuglogger.cpp）。
     // 与上面同一份 m_config 取值，故放在其之后、D-Bus 注册之前，不打乱原有语句次序。
     m_debugMode = m_config && m_config->isValid()
@@ -155,6 +242,31 @@ bool WidgetToolbarPanel::init()
     if (m_config) {
         // 开关经 QML/外部工具改动后即时生效，无需重启面板
         connect(m_config, &DConfig::valueChanged, this, [this](const QString &key) {
+            // 位置设置：外部（控制中心/命令行/设置对话框）改动后即时生效。
+            // 自身 setPosition 的写入会因值相等在此被忽略，不产生回环。
+            if (key == QLatin1String("position")) {
+                const WidgetTypes::PanelPosition parsed = WidgetTypes::positionFromString(
+                    m_config->value(key, QStringLiteral("right")).toString());
+                if (parsed != m_positionSetting) {
+                    m_positionSetting = parsed;
+                    if (parsed == WidgetTypes::PanelPosition::Auto) {
+                        // 切到 auto 时重新过就绪门，避免先按旧值闪一下再跳位置。
+                        if (m_positionReady) {
+                            m_positionReady = false;
+                            Q_EMIT positionReadyChanged(false);
+                        }
+                        if (m_autoReadyTimer)
+                            m_autoReadyTimer->start();
+                    } else {
+                        if (m_autoReadyTimer)
+                            m_autoReadyTimer->stop();
+                        markPositionReady();
+                    }
+                    resolvePosition();
+                    Q_EMIT panelPositionChanged(WidgetTypes::positionToString(parsed));
+                }
+                return;
+            }
             // 位置授权：外部（控制中心/命令行）改动配置时同步属性与 Location，
             // 与 QML setter 走同一条归一化规则（granted 蕴含 prompted）。
             if (key == QLatin1String("locationConsentGranted")) {
@@ -317,6 +429,163 @@ WidgetListModel *WidgetToolbarPanel::widgetListModel() const
 QQuickWindow *WidgetToolbarPanel::rootWindow() const
 {
     return qobject_cast<QQuickWindow *>(rootObject());
+}
+
+QString WidgetToolbarPanel::panelPosition() const
+{
+    return WidgetTypes::positionToString(m_positionSetting);
+}
+
+void WidgetToolbarPanel::setPanelPosition(const QString &panelPosition)
+{
+    const WidgetTypes::PanelPosition parsed =
+        WidgetTypes::positionFromString(panelPosition, WidgetTypes::kDefaultPanelPosition);
+    if (parsed == m_positionSetting)
+        return;
+    m_positionSetting = parsed;
+    if (m_config && m_config->isValid())
+        m_config->setValue(QStringLiteral("position"),
+                           WidgetTypes::positionToString(parsed));
+    if (parsed == WidgetTypes::PanelPosition::Auto) {
+        // 与外部改动同一套就绪门（见 init 注释）。
+        if (m_positionReady) {
+            m_positionReady = false;
+            Q_EMIT positionReadyChanged(false);
+        }
+        if (m_autoReadyTimer)
+            m_autoReadyTimer->start();
+    } else {
+        if (m_autoReadyTimer)
+            m_autoReadyTimer->stop();
+        markPositionReady();
+    }
+    resolvePosition();
+    Q_EMIT panelPositionChanged(WidgetTypes::positionToString(parsed));
+}
+
+QString WidgetToolbarPanel::resolvedPosition() const
+{
+    return WidgetTypes::positionToString(m_resolvedPosition);
+}
+
+bool WidgetToolbarPanel::horizontal() const
+{
+    return WidgetTypes::isHorizontalPosition(m_resolvedPosition);
+}
+
+bool WidgetToolbarPanel::positionReady() const
+{
+    return m_positionReady;
+}
+
+void WidgetToolbarPanel::markPositionReady()
+{
+    if (m_positionReady)
+        return;
+    m_positionReady = true;
+    Q_EMIT positionReadyChanged(true);
+}
+
+int WidgetToolbarPanel::dockPositionFallback() const
+{
+    return m_dockPositionFallback;
+}
+
+void WidgetToolbarPanel::setDockPositionFallback(int dockPosition)
+{
+    const int normalized = (dockPosition >= 0 && dockPosition <= 3)
+                               ? dockPosition
+                               : WidgetTypes::kDockPositionUnknown;
+    if (normalized == m_dockPositionFallback)
+        return;
+    m_dockPositionFallback = normalized;
+    Q_EMIT dockPositionFallbackChanged(normalized);
+    if (m_positionSetting == WidgetTypes::PanelPosition::Auto)
+        resolvePosition();
+}
+
+void WidgetToolbarPanel::resolvePosition()
+{
+    WidgetTypes::PanelPosition resolved = m_positionSetting;
+    bool sourceKnown = false;
+    if (resolved == WidgetTypes::PanelPosition::Auto) {
+        // 优先级：dock DConfig（权威）> DS.applet dock position（后备）>
+        // 上次解析结果（启动早期不闪动）> right（最终兜底）。
+        WidgetTypes::PanelPosition dock = dockPositionFromConfig(m_dockConfig);
+        sourceKnown = dock != WidgetTypes::PanelPosition::Auto;
+        if (!sourceKnown) {
+            dock = WidgetTypes::positionFromDockPosition(m_dockPositionFallback);
+            sourceKnown = dock != WidgetTypes::PanelPosition::Auto;
+        }
+        resolved = sourceKnown ? dock : m_lastResolvedPosition;
+        if (resolved == WidgetTypes::PanelPosition::Auto)
+            resolved = WidgetTypes::kDefaultPanelPosition;
+        if (resolved != m_lastResolvedPosition) {
+            m_lastResolvedPosition = resolved;
+            if (m_config && m_config->isValid()) {
+                m_config->setValue(QStringLiteral("resolvedPosition"),
+                                   WidgetTypes::positionToString(resolved));
+            }
+        }
+    }
+    applyResolvedPosition(resolved);
+    // 拿到任一权威/后备源即可结束就绪等待，不必等满 3 秒。放在应用解析结果
+    // 之后，保证 QML 看到 positionReady=true 时 resolvedPosition 已是新值，
+    // 不会先按旧边画一帧。
+    if (m_positionSetting == WidgetTypes::PanelPosition::Auto && sourceKnown)
+        markPositionReady();
+}
+
+void WidgetToolbarPanel::applyResolvedPosition(WidgetTypes::PanelPosition position)
+{
+    if (position == WidgetTypes::PanelPosition::Auto)
+        position = WidgetTypes::kDefaultPanelPosition;
+    if (m_resolvedPosition == position)
+        return;
+    m_resolvedPosition = position;
+    // 方向由位置推导：上/下 → 横向四行，左/右 → 纵向四列。管理器切换方向时
+    // 会对目标方向完整规范化（横纵尺寸共享，另一方向可能已越界）。
+    if (m_widgetManager)
+        m_widgetManager->setOrientation(WidgetTypes::orientationForPosition(position));
+    DEBUG_LOG(panel, QStringLiteral("resolvedPosition -> %1 (horizontal=%2)")
+                         .arg(resolvedPosition())
+                         .arg(horizontal()));
+    Q_EMIT resolvedPositionChanged(resolvedPosition());
+}
+
+QRect WidgetToolbarPanel::popupGeometry(int width, int height, int mouseX,
+                                       int mouseY, int panelLeft, int panelTop) const
+{
+    const int desiredWidth = qMax(1, width);
+    const int desiredHeight = qMax(1, height);
+    QQuickWindow *window = rootWindow();
+    if (!window)
+        return QRect(panelLeft, panelTop, desiredWidth, desiredHeight);
+
+    // 面板窗口在屏幕上的位置由 QML 按锚点/边距推算后传入：Wayland 下
+    // QWindow::position() 恒为 (0,0)，不能作为全局坐标来源。
+    const QRect windowRect(QPoint(panelLeft, panelTop), window->size());
+    QScreen *screen = window->screen();
+    // 用屏幕**可用区域**（X11 下已扣除 dock/边距；Wayland 由合成器给出），
+    // 而非整屏几何：这是"绝不出屏"的最终判据。
+    const QRect screenRect = screen ? screen->availableGeometry()
+                                    : QRect(windowRect.topLeft(), QSize(1920, 1080));
+    // 尺寸先夹到屏幕内：弹窗比屏幕还大时也只能按屏幕尺寸显示（内容自行滚动）
+    const int popupWidth = qMin(desiredWidth, qMax(1, screenRect.width()));
+    const int popupHeight = qMin(desiredHeight, qMax(1, screenRect.height()));
+    const QPoint relative = PanelGeometry::placePopup(
+        edgeForPosition(m_resolvedPosition), windowRect, QSize(popupWidth, popupHeight),
+        screenRect, QPoint(mouseX, mouseY));
+    return QRect(windowRect.topLeft() + relative, QSize(popupWidth, popupHeight));
+}
+
+QRect WidgetToolbarPanel::screenAvailableGeometry() const
+{
+    QQuickWindow *window = rootWindow();
+    QScreen *screen = window ? window->screen() : QGuiApplication::primaryScreen();
+    if (!screen)
+        return QRect(0, 0, 1920, 1080);
+    return screen->availableGeometry();
 }
 
 void WidgetToolbarPanel::setVisible(bool visible)

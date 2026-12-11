@@ -21,6 +21,7 @@
 
 # Editor / IDE
 *.user
+*.drawai
 
 # temp files
 /.tmp/

@@ -21,8 +21,45 @@ PanelPopup {
     windowTitle: "dde-shell/widgettoolbar-settings"
 
     width: 320
-    // 五行设置（含调试模式）：12 上下边距 + 标题行 + 5×(行高≈30 + 间距 12)，留少量余量
-    height: 274
+    // 六行设置（含位置与调试模式）：12 上下边距 + 标题行 + 6×(行高≈30 + 间距 12)，
+    // 位置行的下拉框比其他行高一点，多留少量余量；横向隐藏提示出现时再加高。
+    height: 316 + (hiddenHint.visible ? 44 : 0)
+
+    // 布局修订号：实例增删/尺寸共享变化（manager.instancesChanged）后自增，
+    // 驱动下方隐藏计数重新求值——Q_INVOKABLE 的返回值不会被 QML 绑定跟踪。
+    property int layoutRevision: 0
+
+    // 横向 rows>4 的实例被 C++ 标记隐藏（无法放进四行）：设置里显式提示，
+    // 切回 left/right 即恢复，不丢失任何实例。依赖方向（Panel.horizontal 随
+    // resolvedPosition 变化）与 layoutRevision，避免横纵切换/缩放后提示不刷新。
+    readonly property int hiddenInstanceCount: {
+        if (!Panel.widgetManager)
+            return 0
+        if (!Panel.horizontal)
+            return 0
+        let ids = Panel.widgetManager.instanceIds()
+        let n = 0
+        // 条件里的 layoutRevision 只用于建立绑定依赖，不参与计数
+        for (let i = 0; i < ids.length && control.layoutRevision >= 0; ++i) {
+            if (Panel.widgetManager.instanceHidden(ids[i]))
+                ++n
+        }
+        return n
+    }
+
+    // 位置下拉框不设 QML 绑定：ComboBox 内部 setCurrentIndex 会打断普通绑定，
+    // 用户手动选过一次后，外部（DConfig/自动跟随逻辑）再改 panelPosition 就
+    // 同步不上。改为显式同步：对话框每次打开、panelPosition 变化、以及用户
+    // 选择后各同步一次，ComboBox 的 currentIndex 始终反映面板实际配置。
+    function syncPositionSelection() {
+        let index = positionCombo.positionValues.indexOf(Panel.panelPosition)
+        positionCombo.currentIndex = index >= 0 ? index : 0
+    }
+    onVisibleChanged: {
+        if (visible)
+            control.syncPositionSelection()
+    }
+    Component.onCompleted: control.syncPositionSelection()
 
     // 右上角圆形叉号关闭按钮
     Rectangle {
@@ -30,6 +67,21 @@ PanelPopup {
         anchors.fill: parent
         radius: DTK.platformTheme.windowRadius
         color: "transparent"
+        // 非可视对象必须挂在内容卡片内部：PanelPopup 的 default property 只接受
+        // 可视 Item，直接挂根下会让整个 SettingsDialog 类型不可用（真机已验证）。
+        Connections {
+            target: Panel.widgetManager
+            function onInstancesChanged() {
+                control.layoutRevision++
+            }
+        }
+        Connections {
+            target: Panel
+            function onPanelPositionChanged() {
+                control.syncPositionSelection()
+            }
+        }
+
 
         ColumnLayout {
             anchors.fill: parent
@@ -43,6 +95,37 @@ PanelPopup {
             }
 
             // ===== 设置项 =====
+            // 位置（唯一的位置选项）：自动跟随任务栏；显式 top/bottom 为横向
+            // 四行面板，left/right 为纵向面板。方向由位置推导，不单独设置。
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("Position")
+                    font: DTK.fontManager.t6
+                    color: palette.windowText
+                }
+
+                ComboBox {
+                    id: positionCombo
+                    Layout.preferredWidth: 160
+                    readonly property var positionValues: ["auto", "top", "bottom", "left", "right"]
+                    // 自动项显示当前解析到的边，让用户知道"跟随任务栏"此刻落在哪。
+                    readonly property var edgeLabels: [qsTr("Top"), qsTr("Bottom"), qsTr("Left"), qsTr("Right")]
+                    readonly property int resolvedEdgeIndex: Math.max(
+                        0, positionValues.indexOf(Panel.resolvedPosition) - 1)
+                    model: [qsTr("Auto"), edgeLabels[0], edgeLabels[1], edgeLabels[2], edgeLabels[3]]
+                    onActivated: function (index) {
+                        Panel.panelPosition = positionValues[index]
+                        control.syncPositionSelection()
+                    }
+                    ToolTip.visible: hovered && currentIndex === 0
+                    ToolTip.text: qsTr("Follows the dock: %1").arg(edgeLabels[resolvedEdgeIndex])
+                }
+            }
+
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
@@ -128,6 +211,18 @@ PanelPopup {
                     checked: Panel.showCardNames
                     onToggled: Panel.showCardNames = checked
                 }
+            }
+
+            Text {
+                id: hiddenHint
+                Layout.fillWidth: true
+                visible: control.hiddenInstanceCount > 0
+                text: qsTr("%1 widget(s) need more than 4 rows and are hidden in horizontal mode; switch to Left/Right to show them.")
+                    .arg(control.hiddenInstanceCount)
+                wrapMode: Text.WordWrap
+                font: DTK.fontManager.t8
+                color: palette.windowText
+                opacity: 0.7
             }
 
             RowLayout {

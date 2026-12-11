@@ -48,6 +48,13 @@ PanelPopup {
         statusTimer.restart()
     }
 
+    // 横向四行限制的可见提示：复用设置页同一条隐藏实例文案（不新增 UI 串）。
+    // 只在横向使用；纵向的保存失败按约定仅日志告警。
+    function showHorizontalRowsHint() {
+        control.showStatus(qsTr("%1 widget(s) need more than 4 rows and are hidden in horizontal mode; switch to Left/Right to show them.").arg(1),
+                           true)
+    }
+
     // 添加流程入口：位置授权（首次）→ 网络授权（首次）→ 添加。
     // 位置授权只影响自动定位，不影响设置中的正则搜索/手动选择城市；
     // 位置步骤被暂不或关闭时仍以北京兜底继续添加。
@@ -81,8 +88,12 @@ PanelPopup {
                 && !Panel.networkConsentGranted) {
             control.pendingNetworkWidgetId = widgetId
             networkConsentDialog.open()
-        } else {
-            Panel.widgetManager.addWidget(widgetId)
+        } else if (!Panel.widgetManager.addWidget(widgetId)) {
+            // 添加失败（并发/已安装/横向放不下/落盘失败）不得静默：
+            // 横向下给出可见原因，纵向按约定仅日志告警。
+            console.warn("addWidget failed:", widgetId)
+            if (Panel.horizontal)
+                control.showHorizontalRowsHint()
         }
     }
 
@@ -183,6 +194,10 @@ PanelPopup {
                     required property bool builtin
                     required property bool installed
 
+                    // 横向下高 4 行的组件放不进四行网格（添加必然失败）：按钮置灰，
+                    // 点击复用设置页的隐藏说明提示用户换方向，避免静默无响应。
+                    readonly property bool tooTallHorizontal: Panel.horizontal && rows > 4
+
                     // 叠加式滚动条出现时为其让出宽度，避免遮盖行右缘
                     //（无循环：滚动条可见性只取决于内容高与视口高）
                     width: builtinList.width
@@ -233,6 +248,8 @@ PanelPopup {
                             Layout.preferredWidth: 56
                             Layout.preferredHeight: 26
                             radius: DTK.platformTheme.windowRadius
+                            // 横向放不下的候选按钮置灰（仍可点击以显示原因）
+                            opacity: tooTallHorizontal ? 0.45 : 1.0
                             color: installed
                                 ? "transparent"
                                 : (DTK.themeType === ApplicationHelper.DarkType
@@ -256,6 +273,11 @@ PanelPopup {
                                 hoverEnabled: true
                                 enabled: !installed
                                 onClicked: {
+                                    // 横向下高 4 行：按钮置灰但保留点击，给出可见原因
+                                    if (tooTallHorizontal) {
+                                        control.showHorizontalRowsHint()
+                                        return
+                                    }
                                     // 授权门控顺序由 requestAdd 统一处理：
                                     // 首次添加需要位置的组件先弹位置授权，再按需
                                     // 弹网络授权；都未声明或都已同意则直接添加
@@ -612,8 +634,14 @@ PanelPopup {
                         onClicked: {
                             // 全局同意一次（DConfig 落盘，重启保留），随后立即添加本次组件
                             Panel.networkConsentGranted = true
-                            if (control.pendingNetworkWidgetId.length > 0)
-                                Panel.widgetManager.addWidget(control.pendingNetworkWidgetId)
+                            let pendingId = control.pendingNetworkWidgetId
+                            if (pendingId.length > 0
+                                    && !Panel.widgetManager.addWidget(pendingId)) {
+                                // 与 continueAdd 相同：失败不得静默
+                                console.warn("addWidget failed:", pendingId)
+                                if (Panel.horizontal)
+                                    control.showHorizontalRowsHint()
+                            }
                             networkConsentDialog.close()
                         }
                     }

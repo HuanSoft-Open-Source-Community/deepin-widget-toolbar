@@ -6,6 +6,8 @@
 
 #include <panel.h>
 
+#include "widgettypes.h"
+
 #include <DConfig>
 
 #include <QPointer>
@@ -61,6 +63,22 @@ class WidgetToolbarPanel : public DPanel
     // 应用版本：来自 CMake 工程版本（编译期注入 WIDGETTOOLBAR_VERSION），
     // 关于对话框直接读它，避免 QML 里再维护一份手写版本号。
     Q_PROPERTY(QString appVersion READ appVersion CONSTANT)
+    // 位置设置（唯一的位置选项）：auto/top/bottom/left/right。top/bottom 推导为
+    // 横向四行面板，left/right 推导为纵向四列面板；auto 跟随 dde-shell 任务栏
+    // （DConfig Position 优先、DS.applet dock position 后备、上次解析结果兜底）。
+    Q_PROPERTY(QString panelPosition READ panelPosition WRITE setPanelPosition NOTIFY panelPositionChanged FINAL)
+    // 解析后的实际贴边位置（top/bottom/left/right，永不为 auto）：QML 锚点、
+    // 弹窗方向与卡片网格方向都以它为准；非法/缺失回退 right。
+    Q_PROPERTY(QString resolvedPosition READ resolvedPosition NOTIFY resolvedPositionChanged FINAL)
+    // 当前是否横向四行（由 resolvedPosition 推导，供 QML 布局绑定）
+    Q_PROPERTY(bool horizontal READ horizontal NOTIFY resolvedPositionChanged FINAL)
+    // 位置是否已就绪：显式位置恒为 true；auto 模式下在拿到 dock 位置（DConfig
+    // 或 applet 后备）之前为 false，3 秒仍无结果则超时就绪。QML 用它避免
+    // auto 解析前后右→左的位置跳变（契约 §1.2）。
+    Q_PROPERTY(bool positionReady READ positionReady NOTIFY positionReadyChanged FINAL)
+    // QML 侧 DS.applet("org.deepin.ds.dock").position 的后备通道：0=Top 1=Right
+    // 2=Bottom 3=Left，-1=未知。auto 模式下 DConfig 不可用时用它。
+    Q_PROPERTY(int dockPositionFallback READ dockPositionFallback WRITE setDockPositionFallback NOTIFY dockPositionFallbackChanged FINAL)
     // 小组件宿主接口：QML 通过 Panel.widgetManager / Panel.widgetListModel 访问
     Q_PROPERTY(WidgetManager *widgetManager READ widgetManager CONSTANT)
     Q_PROPERTY(WidgetListModel *widgetListModel READ widgetListModel CONSTANT)
@@ -92,6 +110,25 @@ public:
     bool debugMode() const;
     void setDebugMode(bool debugMode);
 
+    QString panelPosition() const;
+    void setPanelPosition(const QString &panelPosition);
+    QString resolvedPosition() const;
+    bool horizontal() const;
+    bool positionReady() const;
+    int dockPositionFallback() const;
+    void setDockPositionFallback(int dockPosition);
+
+    // 弹窗几何（屏幕绝对坐标）：由面板窗口矩形与**屏幕可用区域**用纯函数
+    // PanelGeometry::placePopup 计算。优先放面板外侧，放不下退到面板内侧，
+    // 仍放不下时双轴夹取——允许覆盖面板，绝不越出屏幕（720p 下 520 高的
+    // 添加面板在上下边缘都能完整显示）。mouseX/mouseY 为面板内容区坐标，
+    // -1 表示无鼠标来源（居中）。
+    Q_INVOKABLE QRect popupGeometry(int width, int height, int mouseX, int mouseY,
+                                    int panelLeft, int panelTop) const;
+    // 当前屏幕可用区域（像素）：QML 的 Screen 类型不暴露 availableGeometry，
+    // 菜单类弹窗的夹取需要它。
+    Q_INVOKABLE QRect screenAvailableGeometry() const;
+
     WidgetManager *widgetManager() const;
     WidgetListModel *widgetListModel() const;
 
@@ -121,6 +158,10 @@ Q_SIGNALS:
     void multitaskAvoidedChanged(bool multitaskAvoided);
     void panelAvoidedChanged(bool panelAvoided);
     void debugModeChanged(bool debugMode);
+    void panelPositionChanged(const QString &panelPosition);
+    void resolvedPositionChanged(const QString &resolvedPosition);
+    void positionReadyChanged(bool positionReady);
+    void dockPositionFallbackChanged(int dockPosition);
     // 菜单动作信号（D-Bus ExportAllSignals 导出，QML Connections 监听）
     void settingsRequested();
     void aboutRequested();
@@ -138,6 +179,12 @@ private:
     // 订阅 kwin 的 MultitaskStateChanged 信号，并异步对账初始 MMV 状态
     void watchMultitaskView();
 
+    // auto 模式解析：DConfig Position > dockPositionFallback > 上次解析 > right
+    void resolvePosition();
+    // 标记 auto 位置就绪（幂等）；timeout 超时后也会置真
+    void markPositionReady();
+    void applyResolvedPosition(WidgetTypes::PanelPosition position);
+
     // X11 窗口层级与几何守护（enforceFrameless/事件过滤/几何轮询）已拆分到 WindowGuard
     WindowGuard *m_windowGuard = nullptr;
     // 外部面板避让监视器（X11）：panelAvoided 属性即其 avoided 转发，
@@ -145,6 +192,20 @@ private:
     // attachPanel 给它做几何叠合判定（窗口重建后重新绑定）
     PanelAvoidWatcher *m_panelAvoidWatcher = nullptr;
     DConfig *m_config = nullptr;
+    // dde-shell dock 的 DConfig（org.deepin.ds.dock）：auto 模式的位置首选源，
+    // 读不到时退回 QML 注入的 dockPositionFallback
+    DConfig *m_dockConfig = nullptr;
+    WidgetTypes::PanelPosition m_positionSetting = WidgetTypes::kDefaultPanelPosition;
+    WidgetTypes::PanelPosition m_resolvedPosition = WidgetTypes::kDefaultPanelPosition;
+    // 上次解析出的实际位置：auto 早期（dock 未就绪）先沿用它，避免启动闪动；
+    // 持久化在面板自身 DConfig 的 resolvedPosition 键（非用户设置）。
+    WidgetTypes::PanelPosition m_lastResolvedPosition = WidgetTypes::kDefaultPanelPosition;
+    int m_dockPositionFallback = WidgetTypes::kDockPositionUnknown;
+    // auto 位置是否已就绪（见 positionReady 注释）
+    bool m_positionReady = true;
+    // auto 就绪门：3s 内等 dock 数据；超时后仍按上次解析结果稳定显示，
+    // 之后 dock 变化仍经 DConfig 信号即时跟随。
+    QTimer *m_autoReadyTimer = nullptr;
     bool m_visible = true;
     bool m_pinned = true;
     bool m_cardTransparent = false;
