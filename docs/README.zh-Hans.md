@@ -73,11 +73,11 @@ cmake --build build -j$(nproc)
 ## 📦 安装
 
 ```bash
-./install.sh               # 一键安装：自动构建 + 请求管理员权限部署 + 让新增配置项立即生效 + 重启 dde-shell
-./uninstall.sh             # 一键卸载（仅当前用户）：先撤销该用户的位置授权，再询问是否清除面板设置与小组件数据（y/N），然后删除插件与缓存残留 + 重启 dde-shell
+./install.sh               # 一键安装：自动构建 + 请求管理员权限部署 + 让新增配置项立即生效（reload，不重启守护进程） + 重启 dde-shell
+./uninstall.sh             # 一键卸载（仅当前用户）：先撤销该用户的位置授权，再询问是否清除面板设置与小组件数据（y/N），然后删除插件与缓存残留并重启 dde-shell
 ```
 
-`./install.sh` 还会让**新增的 DConfig 配置项立即可用**：`dde-dconfig-daemon` 只在启动时解析配置描述文件，所以就地升级后它并不认识新加的键——读还能走插件内置的兜底值（这正是新功能升级后立刻出现的原因），但**写会被拒绝**，用户拨动新开关的选择会在下次重启时被悄悄丢掉。因此当描述文件发生变化、或发现本插件有配置项未被识别时，安装脚本会重启该服务（亚秒级）并逐个复查配置项。
+`./install.sh` 还会让**新增的 DConfig 配置项立即可用**：`dde-dconfig-daemon` 只在启动时解析配置描述文件，所以就地升级后它并不认识新加的键——读还能走插件内置的兜底值（这正是新功能升级后立刻出现的原因），但**写会被拒绝**，用户拨动新开关的选择会在下次重启时被悄悄丢掉。因此当描述文件发生变化、或发现本插件有配置项未被识别时，安装脚本会通过 `org.desktopspec.ConfigManager.reload`（仅 root/deepin-daemon 用户）让守护进程重新解析描述文件，并逐个复查配置项。这里刻意**不**重启 `dde-dconfig-daemon`：重启会让已运行的 DDE 组件（如 dde-appearance、dde-shell）长持的 DConfig Manager 对象路径失效，而这些组件不会自动重连。其中关键是 dde-appearance 服务：它的 DConfig 是长持成员，失效后不再推送 XSETTINGS、也不再发出 `Changed` 信号。在 X11 会话中，DDE 组件靠 XSETTINGS 跟随，这条断链会让自动亮暗色切换不再到达 dde-shell 等 DDE 组件——连之后重启的 dde-shell 也收不到；treeland 会话的持久化值与新客户端初始值同样受损。第三方 GTK 应用仍跟随，是因为 dde-appearance 直接写 GTK 配置文件，不经过那条连接。`uninstall.sh` 同样不重启守护进程：它只删除文件，守护进程会在内存里保留旧描述，直到下次安装（安装脚本会 reload）或下次注销/重启——这没有危害，也不会让运行中的 DDE 组件连接失效。**如果旧版安装脚本已经把当前会话弄坏，重跑修复后的脚本并不能让它自愈**：reload 只复用现有连接，不会重建连接。注销重登（或重启）一次即可恢复；此后新的安装不会再破坏连接。
 
 面板同时提供 GeoClue2 drop-in 配置 `/etc/geoclue/conf.d/50-deepin-widgettoolbar.conf`，把宿主的桌面文件 id `org.deepin.dde-shell` 加入 GeoClue Agent 白名单，并**刻意不写任何 app 段**（该段会显式预授权宿主，宿主刻意不授予）；`install.sh` 会随面板一起安装该文件。需要说明上游行为：GeoClue 只从 `/proc/<pid>/cgroup` 的 flatpak scope 解析调用方的 `xdg_id`，非 flatpak 进程（包括本宿主）一律被当作不受限的 *system app*，其 `AuthorizeApp` 回调根本不会发生——因此进程内 Agent 守的是 GeoClue 真正回调的 flatpak 路径，而不是宿主。宿主对小组件的边界是 DConfig 位置同意：用户未同意前，任何小组件都无法让宿主去查询 GeoClue。缺少 `geoclue-2.0` 或该文件时，Agent 注册/`AddAgent` 被拒、定位干净地失败、天气组件回退北京，添加小组件与面板其余功能不受影响。还有一项上游连带影响：GeoClue 2.7.2 按用户只保留一个 Agent；本宿主注册并占用该槽位后，其他 flatpak 应用的定位授权回调可能被路由到本 Agent 并遭拒绝——这是上游单 Agent 设计的可用性副作用，不是授权绕过，也不能据此声称本组件是应用沙箱。
 
@@ -129,8 +129,8 @@ cmake --build build -j$(nproc)
 ```
 deepin-widget-toolbar/
 ├── CMakeLists.txt          # 顶层构建（panel + tray）
-├── install.sh              # 一键安装（构建 + sudo 部署 + 刷新 DConfig 配置项 + 重启）
-├── uninstall.sh            # 一键卸载（先问面板设置/小组件数据是否清除，再删除 + 清理 + 重启）
+├── install.sh              # 一键安装（构建 + sudo 部署 + reload DConfig 配置项 + 重启 dde-shell）
+├── uninstall.sh            # 一键卸载（先问面板设置/小组件数据是否清除，再删除 + 清理 + 重启 dde-shell）
 ├── build-deb.sh            # Debian 打包脚本（临时副本 dpkg-buildpackage → dist/）
 ├── LICENSE                 # GNU GPL v3 全文
 ├── debian/                 # Debian 打包配置（control/rules/postinst/postrm）
