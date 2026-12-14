@@ -30,10 +30,22 @@ namespace {
 
 constexpr auto kService = "org.mpris.MediaPlayer2.fake";
 constexpr auto kService2 = "org.mpris.MediaPlayer2.fake2";
+constexpr auto kService3 = "org.mpris.MediaPlayer2.fake3";
 constexpr auto kObjectPath = "/org/mpris/MediaPlayer2";
 constexpr auto kRootInterface = "org.mpris.MediaPlayer2";
 constexpr auto kPlayerInterface = "org.mpris.MediaPlayer2.Player";
 constexpr auto kPropertiesInterface = "org.freedesktop.DBus.Properties";
+
+// org.freedesktop.DBus.RequestName 的标志位（D-Bus 规范）。
+// Qt 6 的 QDBusConnection::registerService 没有替换语义，测试同名服务
+// 无缝交接时必须直接向总线守护进程申请名字。
+constexpr quint32 kAllowReplacement = 0x1;
+constexpr quint32 kReplaceExisting = 0x2;
+// DO_NOT_QUEUE：被替换/释放后名字直接变空，避免旧进程排在队列里自动夺回，
+// 这样“同名服务重启”在总线上表现为可预测的 owner 交接或服务消失。
+constexpr quint32 kDoNotQueue = 0x4;
+constexpr quint32 kRequestFlags = kAllowReplacement | kDoNotQueue;
+constexpr quint32 kReplaceFlags = kReplaceExisting | kAllowReplacement | kDoNotQueue;
 
 // 注意：moc 解析源码时不支持 C++11 原始字符串字面量（会把后续类定义
 // 吞进字符串而报 "No relevant classes found"），因此这里用普通字符串拼接。
@@ -154,6 +166,45 @@ public:
     void setHoldGetAllReplies(bool hold) { m_holdGetAllReplies = hold; }
     void setFailPositionGet(bool fail) { m_failPositionGet = fail; }
     void setMalformedPosition(bool malformed) { m_malformedPosition = malformed; }
+    // 前 count 次 Properties.GetAll 返回错误（用于失败锁存/退避重试回归）。
+    // 失败优先于 hold：先消费失败次数，再决定是否扣留回复。
+    void setFailNextGetAllCount(int count,
+                                QDBusError::ErrorType type = QDBusError::Failed)
+    {
+        m_failNextGetAllCount = count;
+        m_getAllErrorType = type;
+    }
+    void setIdentity(const QString &identity) { m_identity = identity; }
+    void setIdentityError(bool fail) { m_identityError = fail; }
+    // 直接向总线守护进程申请/释放 well-known 名。Qt 6 的
+    // QDBusConnection::registerService 没有 REPLACE_EXISTING 语义，
+    // 模拟“同名服务重启/无缝交接”必须走原始 RequestName。
+    // flags: kRequestFlags（首次注册）/ kReplaceFlags（同名接管）。
+    bool requestName(quint32 flags)
+    {
+        QDBusMessage call = QDBusMessage::createMethodCall(
+            QStringLiteral("org.freedesktop.DBus"),
+            QStringLiteral("/org/freedesktop/DBus"),
+            QStringLiteral("org.freedesktop.DBus"),
+            QStringLiteral("RequestName"));
+        call << m_service << flags;
+        const QDBusMessage reply = m_bus.call(call, QDBus::Block, 5000);
+        if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty())
+            return false;
+        const uint result = reply.arguments().at(0).toUInt();
+        return result == 1 || result == 4; // PRIMARY_OWNER / ALREADY_OWNER
+    }
+    bool releaseName()
+    {
+        QDBusMessage call = QDBusMessage::createMethodCall(
+            QStringLiteral("org.freedesktop.DBus"),
+            QStringLiteral("/org/freedesktop/DBus"),
+            QStringLiteral("org.freedesktop.DBus"),
+            QStringLiteral("ReleaseName"));
+        call << m_service;
+        const QDBusMessage reply = m_bus.call(call, QDBus::Block, 5000);
+        return reply.type() == QDBusMessage::ReplyMessage;
+    }
     void clearMethodLog() { m_methodLog.clear(); }
     void clearHeldPositionCalls() { m_heldPositionCalls.clear(); }
     void clearHeldGetAllCalls() { m_heldGetAllCalls.clear(); }
@@ -351,8 +402,15 @@ private:
                 value = playerProperty(propertyName);
             }
         } else if (interfaceName == QLatin1String(kRootInterface)) {
-            if (propertyName == QLatin1String("Identity"))
-                value = QStringLiteral("Fake MPRIS Player");
+            if (propertyName == QLatin1String("Identity")) {
+                if (m_identityError) {
+                    connection.send(message.createErrorReply(
+                        QDBusError::ServiceUnknown,
+                        QStringLiteral("Identity temporarily unavailable")));
+                    return true;
+                }
+                value = m_identity;
+            }
         } else {
             connection.send(message.createErrorReply(
                 QDBusError::UnknownInterface, QStringLiteral("unknown interface")));
@@ -375,13 +433,25 @@ private:
         const QString interfaceName = message.arguments().value(0).toString();
         if (interfaceName == QLatin1String(kPlayerInterface)) {
             ++m_getAllCount;
+            if (m_failNextGetAllCount > 0) {
+                --m_failNextGetAllCount;
+                connection.send(message.createErrorReply(
+                    m_getAllErrorType, QStringLiteral("forced GetAll failure")));
+                return true;
+            }
             if (m_holdGetAllReplies) {
                 m_heldGetAllCalls.append(QDBusMessage(message));
                 return true;
             }
             properties = playerProperties();
         } else if (interfaceName == QLatin1String(kRootInterface)) {
-            properties.insert(QStringLiteral("Identity"), QStringLiteral("Fake MPRIS Player"));
+            if (m_identityError) {
+                connection.send(message.createErrorReply(
+                    QDBusError::ServiceUnknown,
+                    QStringLiteral("Identity temporarily unavailable")));
+                return true;
+            }
+            properties.insert(QStringLiteral("Identity"), m_identity);
         }
         connection.send(message.createReply(QVariant::fromValue(properties)));
         return true;
@@ -428,6 +498,10 @@ private:
     bool m_holdGetAllReplies = false;
     bool m_failPositionGet = false;
     bool m_malformedPosition = false;
+    int m_failNextGetAllCount = 0;
+    QDBusError::ErrorType m_getAllErrorType = QDBusError::Failed;
+    bool m_identityError = false;
+    QString m_identity = QStringLiteral("Fake MPRIS Player");
     int m_getAllCount = 0;
     int m_getPositionCount = 0;
     QStringList m_methodLog;
@@ -463,9 +537,27 @@ private Q_SLOTS:
     void sameTrackShorterLengthClampsAndKeepsQuery();
     void statusOnlyAfterResetDoesNotJump();
 
+    // 以下为「GetAll 失败/服务重启后与 D-Bus 失联」的回归用例。
+    void getAllFailureRetriesWithBackoff();
+    void signalRecoveryAfterGetAllFailure();
+    void getAllTimeoutFailsOver();
+    void sameNameOwnerChangeRefetches();
+    void refreshRecoversFromFailureLock();
+    void refreshFailureKeepsTrack();
+    void serviceUnknownDoesNotRetryStorm();
+    void registryIdentityRefreshOnOwnerChange();
+
 private:
     FakeMprisPlayer *m_fake = nullptr;
     FakeMprisPlayer *m_fake2 = nullptr;
+    // 与 m_fake 同名的“重启后进程”：初始只注册对象路径，不持有总线名，
+    // 由用例用 REPLACE_EXISTING 无缝接管 kService。
+    FakeMprisPlayer *m_fakeRestart = nullptr;
+    // 注册表用例专用的第三个播放器（两次交接复用两条独立连接）。
+    FakeMprisPlayer *m_fake3 = nullptr;
+    FakeMprisPlayer *m_fake3b = nullptr;
+    // 当前持有 kService 的 fake，便于 init() 把状态复原。
+    FakeMprisPlayer *m_serviceOwner = nullptr;
     MediaPlayers *m_registry = nullptr;
 };
 
@@ -480,14 +572,36 @@ void TestMediaPlayer::initTestCase()
     QVERIFY(m_fake->bus().isConnected());
     QVERIFY(m_fake->bus().registerVirtualObject(
         QLatin1String(kObjectPath), m_fake, QDBusConnection::SubPath));
-    QVERIFY(m_fake->bus().registerService(QLatin1String(kService)));
+    // 用 RequestName(ALLOW_REPLACEMENT) 而不是 registerService：后者不允许
+    // 同名服务被无缝替换，无法覆盖“服务重启”场景。
+    QVERIFY(m_fake->requestName(kRequestFlags));
+    m_serviceOwner = m_fake;
 
     m_fake2 = new FakeMprisPlayer(QString::fromLatin1(kService2),
                                   QStringLiteral("mediaplayer-test-fake2"), this);
     QVERIFY(m_fake2->bus().isConnected());
     QVERIFY(m_fake2->bus().registerVirtualObject(
         QLatin1String(kObjectPath), m_fake2, QDBusConnection::SubPath));
-    QVERIFY(m_fake2->bus().registerService(QLatin1String(kService2)));
+    QVERIFY(m_fake2->requestName(kRequestFlags));
+
+    // 同名重启进程：对象路径先注册好，等用例里接管总线名。
+    m_fakeRestart = new FakeMprisPlayer(QString::fromLatin1(kService),
+                                        QStringLiteral("mediaplayer-test-fake-restart"), this);
+    QVERIFY(m_fakeRestart->bus().isConnected());
+    QVERIFY(m_fakeRestart->bus().registerVirtualObject(
+        QLatin1String(kObjectPath), m_fakeRestart, QDBusConnection::SubPath));
+
+    // 注册表 owner 变化用例：两条独立连接争夺同一个 kService3。
+    m_fake3 = new FakeMprisPlayer(QString::fromLatin1(kService3),
+                                  QStringLiteral("mediaplayer-test-fake3"), this);
+    QVERIFY(m_fake3->bus().isConnected());
+    QVERIFY(m_fake3->bus().registerVirtualObject(
+        QLatin1String(kObjectPath), m_fake3, QDBusConnection::SubPath));
+    m_fake3b = new FakeMprisPlayer(QString::fromLatin1(kService3),
+                                   QStringLiteral("mediaplayer-test-fake3b"), this);
+    QVERIFY(m_fake3b->bus().isConnected());
+    QVERIFY(m_fake3b->bus().registerVirtualObject(
+        QLatin1String(kObjectPath), m_fake3b, QDBusConnection::SubPath));
 
     m_registry = new MediaPlayers(this);
     QTRY_VERIFY_WITH_TIMEOUT(m_registry->serviceNames().contains(QLatin1String(kService)), 5000);
@@ -502,11 +616,18 @@ void TestMediaPlayer::cleanupTestCase()
     delete m_registry;
     m_registry = nullptr;
     // QDBusConnection 没有 unregisterVirtualObject API，虚拟对象随连接销毁；
-    // 这里只需释放 well-known 名，便于同一总线上重复运行。
-    m_fake->bus().unregisterService(QLatin1String(kService));
-    m_fake2->bus().unregisterService(QLatin1String(kService2));
+    // 这里释放 well-known 名，便于同一总线上重复运行（非 owner 的释放会
+    // 返回 NOT_OWNER，忽略即可）。
+    (void)m_fake->releaseName();
+    (void)m_fake2->releaseName();
+    (void)m_fakeRestart->releaseName();
+    (void)m_fake3->releaseName();
+    (void)m_fake3b->releaseName();
     QDBusConnection::disconnectFromBus(QStringLiteral("mediaplayer-test-fake"));
     QDBusConnection::disconnectFromBus(QStringLiteral("mediaplayer-test-fake2"));
+    QDBusConnection::disconnectFromBus(QStringLiteral("mediaplayer-test-fake-restart"));
+    QDBusConnection::disconnectFromBus(QStringLiteral("mediaplayer-test-fake3"));
+    QDBusConnection::disconnectFromBus(QStringLiteral("mediaplayer-test-fake3b"));
 }
 
 void TestMediaPlayer::init()
@@ -536,6 +657,35 @@ void TestMediaPlayer::init()
     m_fake2->setCanControl(true);
     m_fake2->setTrack(QStringLiteral("Track B"), QStringLiteral("/org/example/track/2b"), 240000);
     m_fake2->setPositionMs(5000);
+
+    // 复原故障注入与名字所有权，保证用例之间互不污染。
+    m_fakeRestart->resetCounters();
+    m_fake3->resetCounters();
+    m_fake3b->resetCounters();
+    m_fakeRestart->clearHeldGetAllCalls();
+    m_fake3->clearHeldGetAllCalls();
+    m_fake3b->clearHeldGetAllCalls();
+    const QList<FakeMprisPlayer *> fakes{m_fake, m_fake2, m_fakeRestart, m_fake3, m_fake3b};
+    for (FakeMprisPlayer *fake : fakes) {
+        fake->setFailNextGetAllCount(0);
+        fake->setIdentityError(false);
+        fake->setHoldGetAllReplies(false);
+        fake->setHoldPositionReplies(false);
+    }
+    m_fake->setIdentity(QStringLiteral("Fake MPRIS Player"));
+    m_fakeRestart->setPlaybackStatus(QStringLiteral("Paused"));
+    m_fakeRestart->setCanSeek(true);
+    m_fakeRestart->setCanControl(true);
+    m_fakeRestart->setTrack(QStringLiteral("Track R"),
+                            QStringLiteral("/org/example/track/restart"), 300000);
+    m_fakeRestart->setPositionMs(45000);
+    // 无论上个用例停在交接的哪一步，都把 kService 收回到 m_fake；
+    // 已是 owner 时 RequestName 返回 ALREADY_OWNER，不会产生额外信号。
+    QVERIFY(m_fake->requestName(kReplaceFlags));
+    m_serviceOwner = m_fake;
+    // kService3 只属于注册表用例，逐例清场（非 owner 释放会报 NOT_OWNER）。
+    (void)m_fake3->releaseName();
+    (void)m_fake3b->releaseName();
 
     // 每个用例从“A 为活跃播放器”开始。
     m_fake->emitPropertiesChanged(QVariantMap());
@@ -992,6 +1142,202 @@ void TestMediaPlayer::statusOnlyAfterResetDoesNotJump()
     m_fake->setHoldGetAllReplies(false);
     QVERIFY(m_fake->releaseHeldGetAllReply(0));
     QTRY_COMPARE_WITH_TIMEOUT(player.title(), QStringLiteral("Track A"), 5000);
+}
+
+// ① GetAll 连续失败但目标服务仍持有总线名：失败不能锁存成永久断连，
+//    必须按有界退避自动重试，成功即恢复（无需任何信号或 refresh）。
+void TestMediaPlayer::getAllFailureRetriesWithBackoff()
+{
+    m_fake->setFailNextGetAllCount(2);
+    MediaPlayer player;
+
+    QTRY_COMPARE_WITH_TIMEOUT(m_fake->getAllCount(), 1, 5000);
+    // 首次失败回占位：connected=false，且不能误显示空曲目。
+    QTRY_VERIFY_WITH_TIMEOUT(!player.connected(), 3000);
+    QVERIFY(!player.hasTrack());
+    QCOMPARE(player.title(), QString());
+    QCOMPARE(player.activeService(), QString::fromLatin1(kService));
+
+    // 第二次仍然失败：说明退避重试确实发生，而不是一次性失败锁死。
+    QTRY_COMPARE_WITH_TIMEOUT(m_fake->getAllCount(), 2, 5000);
+    QVERIFY(!player.connected());
+
+    // 第三次（1s + 2s 退避）成功：全程没有任何信号、没有 refresh。
+    QTRY_COMPARE_WITH_TIMEOUT(m_fake->getAllCount(), 3, 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(player.connected(), 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(player.title(), QStringLiteral("Track A"), 5000);
+    QVERIFY(player.hasTrack());
+    QTRY_COMPARE_WITH_TIMEOUT(player.positionMs(), qint64(120000), 5000);
+}
+
+// ② GetAll 失败进入退避后，目标服务的 PropertiesChanged 一到就必须
+//    立即恢复连接并补拉一次完整状态（迟到/失败回复仍按 serial 丢弃）。
+void TestMediaPlayer::signalRecoveryAfterGetAllFailure()
+{
+    m_fake->setFailNextGetAllCount(1);
+    m_fake->setHoldGetAllReplies(true);
+    MediaPlayer player;
+
+    QTRY_COMPARE_WITH_TIMEOUT(m_fake->getAllCount(), 1, 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(!player.connected(), 3000);
+    QVERIFY(!player.hasTrack());
+
+    // 失败锁存后收到一条普通属性信号：connected 立刻恢复，并补拉状态。
+    QVariantMap changed;
+    changed.insert(QStringLiteral("PlaybackStatus"), QStringLiteral("Paused"));
+    m_fake->emitPropertiesChanged(changed);
+    QTRY_VERIFY_WITH_TIMEOUT(player.connected(), 3000);
+    QTRY_VERIFY_WITH_TIMEOUT(m_fake->heldGetAllCalls() >= 1, 5000);
+    QVERIFY(m_fake->getAllCount() >= 2);
+
+    // 释放补拉的成功回复（信号与退避并发时以最后一次请求为准）。
+    m_fake->setHoldGetAllReplies(false);
+    const int last = m_fake->heldGetAllCalls() - 1;
+    QVERIFY(last >= 0);
+    QVERIFY(m_fake->releaseHeldGetAllReply(last));
+    QTRY_COMPARE_WITH_TIMEOUT(player.title(), QStringLiteral("Track A"), 5000);
+    QVERIFY(player.hasTrack());
+    QTRY_COMPARE_WITH_TIMEOUT(player.positionMs(), qint64(120000), 5000);
+}
+
+// ③ GetAll 悬挂时不能等 D-Bus 默认的 25s：自有超时按失败处理并进入退避。
+void TestMediaPlayer::getAllTimeoutFailsOver()
+{
+    m_fake->setHoldGetAllReplies(true);
+    MediaPlayer player;
+    QVERIFY(player.connected());
+    QCOMPARE(player.activeService(), QString::fromLatin1(kService));
+
+    QTRY_VERIFY_WITH_TIMEOUT(!player.connected(), 9000);
+    QVERIFY(!player.hasTrack());
+    // 超时后由退避重试再次发起 GetAll，证明状态机仍在推进。
+    QTRY_VERIFY_WITH_TIMEOUT(m_fake->heldGetAllCalls() >= 2, 4000);
+}
+
+// ④ 同名服务被新进程无缝接管（单条 NameOwnerChanged）：不切卡、不调
+//    refresh，代理必须重置并重取新 owner 的曲目，绝不串服务。
+void TestMediaPlayer::sameNameOwnerChangeRefetches()
+{
+    MediaPlayer player;
+    QTRY_COMPARE_WITH_TIMEOUT(player.title(), QStringLiteral("Track A"), 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(player.positionMs(), qint64(120000), 5000);
+    const QString service = QString::fromLatin1(kService);
+    QCOMPARE(player.activeService(), service);
+
+    m_fakeRestart->setTrack(QStringLiteral("Track R"),
+                            QStringLiteral("/org/example/track/restart"), 300000);
+    m_fakeRestart->setPositionMs(45000);
+    QVERIFY(m_fakeRestart->requestName(kReplaceFlags));
+    m_serviceOwner = m_fakeRestart;
+
+    QTRY_COMPARE_WITH_TIMEOUT(player.title(), QStringLiteral("Track R"), 5000);
+    QCOMPARE(player.activeService(), service);
+    QVERIFY(player.connected());
+    QCOMPARE(player.lengthMs(), qint64(300000));
+    QTRY_COMPARE_WITH_TIMEOUT(player.positionMs(), qint64(45000), 5000);
+    QVERIFY(m_fakeRestart->getAllCount() >= 1);
+
+    // 交还所有权：第二次交接同样自动生效，并让后续用例回到 A 的播放器。
+    QVERIFY(m_fake->requestName(kReplaceFlags));
+    m_serviceOwner = m_fake;
+    QTRY_COMPARE_WITH_TIMEOUT(player.title(), QStringLiteral("Track A"), 5000);
+    QCOMPARE(player.activeService(), service);
+    QTRY_COMPARE_WITH_TIMEOUT(player.positionMs(), qint64(120000), 5000);
+}
+
+// ⑤ 失败锁存状态下 refresh() 必须强制立刻重连并重取（旧实现直接 return）。
+void TestMediaPlayer::refreshRecoversFromFailureLock()
+{
+    m_fake->setFailNextGetAllCount(1);
+    MediaPlayer player;
+    QTRY_VERIFY_WITH_TIMEOUT(!player.connected(), 3000);
+    QVERIFY(!player.hasTrack());
+
+    player.refresh();
+    QTRY_VERIFY_WITH_TIMEOUT(player.connected(), 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(player.title(), QStringLiteral("Track A"), 5000);
+    QVERIFY(player.hasTrack());
+    QTRY_COMPARE_WITH_TIMEOUT(player.positionMs(), qint64(120000), 5000);
+}
+
+// ⑥ 曾成功取到曲目后仅刷新失败：不得清空已显示曲目与 connected 状态；
+//    退避重试成功后继续使用同一份状态。
+void TestMediaPlayer::refreshFailureKeepsTrack()
+{
+    MediaPlayer player;
+    QTRY_COMPARE_WITH_TIMEOUT(player.title(), QStringLiteral("Track A"), 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(player.positionMs(), qint64(120000), 5000);
+    QVERIFY(player.connected());
+
+    // 扣住 refresh 触发的 GetAll，再释放一个错误回复，模拟刷新失败。
+    m_fake->setHoldGetAllReplies(true);
+    player.refresh();
+    QTRY_COMPARE_WITH_TIMEOUT(m_fake->heldGetAllCalls(), 1, 5000);
+    QCOMPARE(m_fake->getAllCount(), 2);
+    QVERIFY(m_fake->releaseHeldGetAllError(0));
+    QTest::qWait(100);
+
+    QVERIFY(player.connected());
+    QVERIFY(player.hasTrack());
+    QCOMPARE(player.title(), QStringLiteral("Track A"));
+    QCOMPARE(player.lengthMs(), qint64(180000));
+    QCOMPARE(player.positionMs(), qint64(120000));
+    QCOMPARE(player.activeService(), QString::fromLatin1(kService));
+
+    // 失败后仍进入退避重试；释放成功回复后状态保持并可继续更新。
+    QTRY_COMPARE_WITH_TIMEOUT(m_fake->heldGetAllCalls(), 2, 5000);
+    m_fake->setHoldGetAllReplies(false);
+    QVERIFY(m_fake->releaseHeldGetAllReply(1));
+    QTRY_COMPARE_WITH_TIMEOUT(player.title(), QStringLiteral("Track A"), 5000);
+    QVERIFY(player.connected());
+    QVERIFY(player.hasTrack());
+}
+
+// ⑦ ServiceUnknown（服务已从总线消失）不能触发重试风暴：交给 watcher/registry。
+void TestMediaPlayer::serviceUnknownDoesNotRetryStorm()
+{
+    m_fake->setFailNextGetAllCount(1000000, QDBusError::ServiceUnknown);
+    MediaPlayer player;
+
+    QTRY_COMPARE_WITH_TIMEOUT(m_fake->getAllCount(), 1, 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(!player.connected(), 3000);
+    QVERIFY(!player.hasTrack());
+
+    // 超过初始退避（1s）后也没有第二次 GetAll。
+    QTest::qWait(1500);
+    QCOMPARE(m_fake->getAllCount(), 1);
+    QVERIFY(!player.connected());
+}
+
+// ⑧ registry：Identity 失败不能永久缓存；同名服务 owner 变化要清缓存重查，
+//    activeService 语义（最近产生信号者）不受影响。
+void TestMediaPlayer::registryIdentityRefreshOnOwnerChange()
+{
+    const QString service = QString::fromLatin1(kService3);
+
+    // 首次上线时 Identity 查询失败：用服务名后缀兜底，且不缓存失败。
+    m_fake3->setIdentityError(true);
+    QVERIFY(m_fake3->requestName(kRequestFlags));
+    QTRY_VERIFY_WITH_TIMEOUT(m_registry->serviceNames().contains(service), 5000);
+    QTRY_COMPARE_WITH_TIMEOUT(m_registry->playerName(service), QStringLiteral("fake3"), 5000);
+
+    // 同名服务换 owner：清掉旧缓存并重新查询（此时 Identity 已可用）。
+    m_fake3->setIdentityError(false);
+    m_fake3->setIdentity(QStringLiteral("Player Three"));
+    m_fake3b->setIdentity(QStringLiteral("Player Four"));
+    QVERIFY(m_fake3b->requestName(kReplaceFlags));
+    QTRY_COMPARE_WITH_TIMEOUT(m_registry->playerName(service), QStringLiteral("Player Four"), 5000);
+
+    // 再换回原进程：不能继续显示上一个 owner 的 Identity 缓存。
+    QVERIFY(m_fake3->requestName(kReplaceFlags));
+    QTRY_COMPARE_WITH_TIMEOUT(m_registry->playerName(service),
+                              QStringLiteral("Player Three"), 5000);
+    QVERIFY(m_registry->isRunning(service));
+
+    // 下线后从注册表移除；activeService 仍是最近产生信号的 A。
+    QVERIFY(m_fake3->releaseName());
+    QTRY_VERIFY_WITH_TIMEOUT(!m_registry->serviceNames().contains(service), 5000);
+    QCOMPARE(m_registry->activeService(), QString::fromLatin1(kService));
 }
 
 int main(int argc, char *argv[])

@@ -41,7 +41,8 @@ Q_SIGNALS:
 
 private Q_SLOTS:
     void onNameOwnerChanged(const QString &name, const QString &oldOwner, const QString &newOwner);
-    void onIdentityFetched(const QString &service, QDBusPendingCallWatcher *watcher);
+    void onIdentityFetched(const QString &service, quint64 seq,
+                           QDBusPendingCallWatcher *watcher);
     void onRegisteredServiceNames(QDBusPendingCallWatcher *watcher);
 
 private:
@@ -51,10 +52,13 @@ private:
     void disconnectFromService(const QString &service);
     void notePlayerSignal(const QString &service);
     void setActiveService(const QString &service);
+    void requestIdentity(const QString &service);
 
     QStringList m_services;
     QHash<QString, QString> m_names;
     QHash<QString, MprisSignalRelay *> m_relays;
+    // Identity 查询序号：owner 变化/重新上线时推进，迟到的旧回复不得写入。
+    QHash<QString, quint64> m_identitySeq;
     QString m_activeService;
     static MediaPlayers *s_instance;
 };

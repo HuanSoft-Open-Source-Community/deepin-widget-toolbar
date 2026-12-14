@@ -566,6 +566,16 @@ Window {
         menu.y += cy - gy
     }
 
+    // 右键入口统一映射：把来源区域（纵向标题栏/底栏/网格空白、横向左右轨空白）
+    // 内的 (mouseX, mouseY) 换算到面板内容坐标系，记录点击位置后打开面板菜单。
+    // 5 个右键区域共用本函数，坐标口径只需要在这里维护。
+    function openContextMenuAt(item, mouseX, mouseY) {
+        const p = item.mapToItem(root.contentItem, mouseX, mouseY)
+        root.lastPopupMouseX = p.x
+        root.lastPopupMouseY = p.y
+        root.openContextMenu()
+    }
+
     // 面板空白/标题/底栏右键菜单：打开后统一夹取，任何方向都不出屏
     function openContextMenu() {
         contextMenu.popup()
@@ -840,6 +850,26 @@ Window {
         value: root.horizontalPanelHeight
         restoreMode: Binding.RestoreNone
     }
+    // 非拉伸轴（横向条的高、纵向面板的宽）必须用 preferred* 显式声明内容尺寸，
+    // 不能只靠上面的 width/height 绑定：
+    //  - X11 下 dde-shell 的 LayerShellEmulation::onPositionChanged() 在
+    //    anchors/margins/geometryHints 任一变化时重算几何并直接 setGeometry；
+    //    非拉伸轴取 "preferred* > 0 ? preferred* : window 当前 size"。
+    //  - 切换任务栏位置时 anchors 先变、margins/preferred 后变（QML 绑定求值
+    //    顺序不保证），过渡 pass 会把非拉伸轴写成全屏公式值（如 1080−86−10=984）；
+    //    而 C++ setGeometry 是对 window size 的命令式赋值，QML width/height 绑定
+    //    只在依赖属性变化时重新求值、不会因目标被外部写入而重放——于是后续 pass
+    //    又把 984 当作"内容尺寸"读回，永久停在错误尺寸（hide/show 也不恢复）。
+    //  - 声明 preferred* 后，每次 pass 的非拉伸轴都来自这里声明的内容尺寸，与
+    //    window 当前 size 彻底解耦：过渡 pass 写下的中间值会在下一次（anchors/
+    //    margins 定型后的）pass 被覆盖为正确值，不需要等 QML 绑定重放。
+    // 拉伸轴（横向的宽 = 屏幕宽−左右边距、纵向的高 = 屏幕高−上下边距）由锚点/
+    // 边距决定，故传 -1（= 不指定，仍走锚点公式）。Wayland 下 dde-shell 的
+    // layer surface 没有 preferred* 消费者，置 -1/正值均无副作用。
+    DLayerShellWindow.preferredWidth: root.horizontal
+        ? -1 : root.contentWidth + root.contentPadding * 2
+    DLayerShellWindow.preferredHeight: root.horizontal
+        ? root.horizontalPanelHeight : -1
 
     // 置顶：Overlay 层（在所有窗口之上）；置底：Buttom 层（可被普通窗口覆盖）
     DLayerShellWindow.layer: Panel.pinned
@@ -932,10 +962,7 @@ Window {
             visible: !root.horizontal
             acceptedButtons: Qt.RightButton
             onClicked: function(mouse) {
-                var p = headerContextArea.mapToItem(root.contentItem, mouse.x, mouse.y)
-                root.lastPopupMouseX = p.x
-                root.lastPopupMouseY = p.y
-                root.openContextMenu()
+                root.openContextMenuAt(headerContextArea, mouse.x, mouse.y)
             }
         }
 
@@ -992,6 +1019,19 @@ Window {
             }
             width: 40
 
+            // 横向左轨空白处右键菜单（纵向标题栏/底栏的右键区域在横向下整体隐藏，
+            // 这里补上同语义入口）：只接受右键，声明在 PinButton/标题之前使栈序
+            // 更低，左键、悬停、拖拽、滚轮仍归上方子项；标题 Text 没有鼠标
+            // handler，右键会自然落到这里。坐标换算与纵向共用 openContextMenuAt()。
+            MouseArea {
+                anchors.fill: parent
+                z: 0
+                acceptedButtons: Qt.RightButton
+                onClicked: function(mouse) {
+                    root.openContextMenuAt(leftRail, mouse.x, mouse.y)
+                }
+            }
+
             PinButton {
                 id: horizontalPinButton
                 anchors.top: parent.top
@@ -1037,6 +1077,18 @@ Window {
                 bottom: parent.bottom
             }
             width: 88
+
+            // 横向右轨空白处右键菜单：只接受右键，声明在两枚 Button 之前使栈序
+            // 更低，按钮的左键点击与悬停不受影响，未被按钮消费的右键（两按钮
+            // 之间、按钮外侧留白）落到这里；与纵向共用 openContextMenuAt()。
+            MouseArea {
+                anchors.fill: parent
+                z: 0
+                acceptedButtons: Qt.RightButton
+                onClicked: function(mouse) {
+                    root.openContextMenuAt(rightRail, mouse.x, mouse.y)
+                }
+            }
 
             // 横向按钮：32px 高横条，80px 宽在 88px 右轨内水平居中。文字保持水平
             // （不对文字施加 rotation），80px 宽足以完整显示 "Arrange"/"整理"
@@ -1094,10 +1146,7 @@ Window {
                 z: 0
                 acceptedButtons: Qt.RightButton
                 onClicked: function(mouse) {
-                    var p = blankContextArea.mapToItem(root.contentItem, mouse.x, mouse.y)
-                    root.lastPopupMouseX = p.x
-                    root.lastPopupMouseY = p.y
-                    root.openContextMenu()
+                    root.openContextMenuAt(blankContextArea, mouse.x, mouse.y)
                 }
             }
 
@@ -1258,10 +1307,7 @@ Window {
                 anchors.fill: parent
                 acceptedButtons: Qt.RightButton
                 onClicked: function(mouse) {
-                    var p = bottomContextArea.mapToItem(root.contentItem, mouse.x, mouse.y)
-                    root.lastPopupMouseX = p.x
-                    root.lastPopupMouseY = p.y
-                    root.openContextMenu()
+                    root.openContextMenuAt(bottomContextArea, mouse.x, mouse.y)
                 }
             }
         }

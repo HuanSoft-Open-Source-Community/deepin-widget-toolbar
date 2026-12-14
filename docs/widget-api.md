@@ -419,7 +419,7 @@ DConfig `locationConsentGranted`（全局一次、重启保留），同时把 `l
 
 | 属性/方法 | 类型 | 说明 |
 |---|---|---|
-| `players` | var | `[{service, name}]`，按服务名排序；`playersChanged()` 在列表变化时发出 |
+| `players` | var | `[{service, name}]`，按服务名排序；`playersChanged()` 在列表增删或已有服务的 owner/Identity 更新时发出 |
 | `activeService` | string | 最近产生播放器信号的服务（auto 模式首选） |
 | `playerName(service)` | string | 播放器显示名（Identity，未取到时用服务名后缀） |
 | `serviceNames()` | string[] | 当前 MPRIS 服务名列表 |
@@ -447,7 +447,7 @@ DConfig `locationConsentGranted`（全局一次、重启保留），同时把 `l
 | `playPause()` | void | 播放/暂停（受 `CanControl`/`CanPlay`/`CanPause` 门控） |
 | `next()` / `previous()` | void | 下一曲/上一曲（受对应能力门控） |
 | `seek(ms)` | void | 绝对 seek（受 `CanSeek` 门控，内部优先 `SetPosition`，无 trackid 时回退 `Seek` 偏移） |
-| `refresh()` | void | 主动重新拉取播放器属性 |
+| `refresh()` | void | 强制重连并重新拉取播放器属性（失败退避中也可用于立即恢复） |
 
 信号：`stateChanged()` 在任一状态/元数据/进度/能力变化时发出。`mpris:artUrl`
 由小组件直接作为 `Image.source` 使用；宿主只接受 `file://`、`http://`、

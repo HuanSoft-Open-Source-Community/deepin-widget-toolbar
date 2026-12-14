@@ -143,10 +143,19 @@ void MediaPlayers::onNameOwnerChanged(const QString &name,
     Q_UNUSED(oldOwner)
     if (!isMprisService(name))
         return;
-    if (newOwner.isEmpty())
+    if (newOwner.isEmpty()) {
         removeService(name);
-    else
-        addService(name);
+        return;
+    }
+    if (m_services.contains(name)) {
+        // 同名服务 owner 被替换（进程重启/无缝交接）：旧进程的 Identity
+        // 不再可信，清掉缓存并重新查询；isRunning 仍以总线名为准，保持不变。
+        m_names.remove(name);
+        Q_EMIT playersChanged();
+        requestIdentity(name);
+        return;
+    }
+    addService(name);
 }
 
 void MediaPlayers::onRegisteredServiceNames(QDBusPendingCallWatcher *watcher)
@@ -175,7 +184,17 @@ void MediaPlayers::addService(const QString &service)
     if (m_activeService.isEmpty())
         setActiveService(service);
 
-    // 异步读取 Identity：失败时保留服务名后缀兜底
+    // 异步读取 Identity：失败时保留服务名后缀兜底，且不缓存失败结果，
+    // 后续 owner 变化/重新上线会再次查询。
+    requestIdentity(service);
+}
+
+void MediaPlayers::requestIdentity(const QString &service)
+{
+    if (service.isEmpty())
+        return;
+    // 每次查询推进序号：owner 变化后旧进程的迟到回复不得污染新缓存。
+    const quint64 seq = ++m_identitySeq[service];
     QDBusMessage call = QDBusMessage::createMethodCall(
         service,
         QLatin1String(kObjectPath),
@@ -185,8 +204,8 @@ void MediaPlayers::addService(const QString &service)
     QDBusPendingCallWatcher *watcher = new QDBusPendingCallWatcher(
         QDBusConnection::sessionBus().asyncCall(call), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this,
-            [this, service](QDBusPendingCallWatcher *w) {
-                onIdentityFetched(service, w);
+            [this, service, seq](QDBusPendingCallWatcher *w) {
+                onIdentityFetched(service, seq, w);
             });
 }
 
@@ -253,12 +272,21 @@ void MediaPlayers::notePlayerSignal(const QString &service)
     setActiveService(service);
 }
 
-void MediaPlayers::onIdentityFetched(const QString &service, QDBusPendingCallWatcher *watcher)
+void MediaPlayers::onIdentityFetched(const QString &service, quint64 seq,
+                                     QDBusPendingCallWatcher *watcher)
 {
     watcher->deleteLater();
-    QDBusPendingReply<QVariant> reply = *watcher;
-    if (reply.isError())
+    // 服务已下线、owner 再次变化或已有更新请求：迟到/过期回复直接丢弃。
+    if (!m_services.contains(service) || m_identitySeq.value(service) != seq)
         return;
+    QDBusPendingReply<QVariant> reply = *watcher;
+    if (reply.isError()) {
+        // 失败不写缓存（playerName 继续用服务名后缀兜底）；随后的 owner
+        // 变化或重新 addService 会再次查询。
+        qWarning() << "MediaPlayers: Identity query failed for" << service
+                   << reply.error().name() << reply.error().message();
+        return;
+    }
     const QString name = reply.value().toString();
     if (name.isEmpty())
         return;

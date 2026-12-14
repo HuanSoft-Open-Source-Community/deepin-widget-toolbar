@@ -22,6 +22,7 @@ static constexpr int kDefaultMargin = 10;
 #include <QScreen>
 
 #include <cstring>
+#include <optional>
 
 WindowGuard::WindowGuard(QObject *parent)
     : QObject(parent)
@@ -60,6 +61,12 @@ void WindowGuard::attach(QQuickWindow *window)
         // 契约 R4：方向切换会整体替换 anchors（左右 ↔ 上下），模拟层不保证在
         // anchors 变化后立即重放窗口几何；这里同样直接重算一次（仅 xcb 生效）。
         connect(shell, &DLayerShellWindow::anchorsChanged, this, &WindowGuard::enforceFrameless);
+        // QML 的 preferredWidth/preferredHeight（内容尺寸声明）变化时也重算一次：
+        // 切换任务栏位置时 anchors/margins/preferred* 的求值顺序不保证，几何纠偏
+        // 必须读到最后定型的 preferred* 才能给出正确目标（见 enforceFrameless 内
+        // "内容尺寸优先取 preferred*" 的说明）。
+        connect(shell, &DLayerShellWindow::geometryHintsChanged,
+                this, &WindowGuard::enforceFrameless);
         // QML 端的边距绑定在组件完成阶段才求值，而本 attach()（rootObjectChanged 时触发）
         // 早于该阶段：窗口首次映射前若边距仍为 0，模拟层/几何守护会以 0 边距计算几何，
         // 面板被拉满全高（首次打开时上下边距为 0）。这里先按 contentPadding（main.qml 中
@@ -189,23 +196,44 @@ void WindowGuard::enforceFrameless()
     // 兜底：X11 LayerShellEmulation 的 onPositionChanged 依赖 QWindow::screen()
     // 与 marginsChanged 时序，窗口 hide/show 重建后可能不按最新边距放置窗口
     // （实测 margins 正确但窗口几何停留在旧值）。这里按 DLayerShellWindow 当前
-    // anchors + 边距用统一的四边公式（widgettypes.h 的 PanelGeometry）直接计算并设置；Right
-    // 分支与改动前的 x/y/h 公式逐字符等价。只在窗口事件（显示/曝光/重建）时
-    // 执行，无循环风险。
+    // anchors + preferred* 内容尺寸 + 边距用统一的四边公式（widgettypes.h 的
+    // PanelGeometry）直接计算并设置；Right 分支与改动前的 x/y/h 公式逐字符等价。
+    // 只在窗口事件（显示/曝光/重建）与 anchors/margins/preferred* 变化时执行，
+    // 目标几何与当前相等即不再 setGeometry，无循环风险。
+    // 锚点必须严格落在某一条边才纠偏；过渡/非法组合直接跳过（见下方说明）。
     if (auto *shell = DLayerShellWindow::get(m_window)) {
         if (QScreen *screen = m_window->screen()) {
             const QRect sg = screen->geometry();
-            const PanelGeometry::Edge edge =
-                PanelGeometry::edgeFromAnchors(shell->anchors().toInt());
+            // 严格锚点判定：只有 anchors 明确落在某一条边（四边的满跨组合或
+            // 单边组合）时才纠偏。切换任务栏位置时 anchors/margins/preferred*
+            // 分批生效，中间会出现 Left|Right、Top|Bottom 这类无法判定方向的
+            // 过渡组合——此时按 fallback 边强算几何只会把"旧边距 + 新方向"的
+            // 全屏公式值写进窗口、反而制造要修的污染，故直接跳过，交给
+            // dde-shell 模拟层在后续 pass（anchors 定型后）自行收敛。
+            const std::optional<PanelGeometry::Edge> strictEdge =
+                PanelGeometry::strictEdgeFromAnchors(shell->anchors().toInt());
+            if (!strictEdge) {
+                qWarning().noquote() << "widgettoolbar: skip geometry correction,"
+                    << "anchors in transition/ambiguous:" << shell->anchors().toInt()
+                    << "geometry:" << m_window->geometry();
+                return;
+            }
+            const PanelGeometry::Edge edge = *strictEdge;
             // 纵向边（Left/Right）由屏幕高度决定高度，横向边（Top/Bottom）由
-            // 屏幕宽度决定宽度；另一轴取窗口当前内容尺寸。
+            // 屏幕宽度决定宽度；另一轴（内容轴）优先取 QML 声明的 preferred*——
+            // X11 模拟层会把拉伸轴写成屏幕跨度，window size 在切换方向的过渡
+            // pass 后可能残留全屏公式值（实测 1070/984 高、1900 宽），它**不再
+            // 是**内容尺寸。preferred* 未声明（-1）时才回退 window 当前 size，
+            // 兼容 Wayland/旧 QML 行为。
+            const int contentWidth = shell->preferredWidth() > 0
+                ? shell->preferredWidth() : m_window->width();
+            const int contentHeight = shell->preferredHeight() > 0
+                ? shell->preferredHeight() : m_window->height();
             const bool horizontal = PanelGeometry::isHorizontalEdge(edge);
             // 首帧（QML 尺寸绑定尚未求值、窗口刚重建）内容尺寸可能为 0：横向边
             // 以 0 高、纵向边以 0 宽算出的目标几何是错误几何（Top/Bottom 会被压成
             // 零高），不是待校准的中间态。直接跳过几何校正（窗口类型/flags 已在上方
             // 恢复），交给 250ms 校准轮询与尺寸确定后的 Resize 事件重算。
-            const int contentWidth = m_window->width();
-            const int contentHeight = m_window->height();
             if (horizontal ? contentHeight <= 0 : contentWidth <= 0) {
                 qWarning().noquote() << "widgettoolbar: skip geometry correction,"
                     << "window content size not ready:"
