@@ -78,16 +78,26 @@ Q_SIGNALS:
 private Q_SLOTS:
     void onPropertiesChanged(const QDBusMessage &message);
     void onSeeked(const QDBusMessage &message);
-    void onServiceRegistered(const QString &service);
-    void onServiceUnregistered(const QString &service);
+    void onServiceOwnerChanged(const QString &service, const QString &oldOwner,
+                               const QString &newOwner);
     void onPlayersChanged();
     void onStateFetched(QDBusPendingCallWatcher *watcher, quint64 stateSeq,
                         const QString &service);
+    void onStateFetchTimeout();
+    void onStateRetryTimeout();
 
 private:
     void selectTarget();
     void connectToService(const QString &service);
+    void subscribeToService(const QString &service);
+    void unsubscribeFromService();
+    void ensureSubscribed();
     void fetchState();
+    void cancelStateFetch();
+    void handleStateFetchFailure(const QString &errorName);
+    void scheduleStateRetry();
+    void stopStateRecovery();
+    void recoverFromSignal();
     void applyProperties(const QVariantMap &props, bool fromStateFetch = false);
     bool parseMetadata(const QVariant &metadata);
     void requestPosition();
@@ -102,7 +112,19 @@ private:
     QString m_activeService;
     QDBusServiceWatcher *m_watcher = nullptr;
 
+    // ---- 连接状态机不变量 ----
+    // m_activeService 为空表示没有目标服务。
+    // m_serviceOnline 表示目标总线名当前有 owner（由 watcher 维护）。
+    // m_subscribed 表示已对 m_subscribedService 订阅 PropertiesChanged/Seeked。
+    // m_connected 表示对外可见的“已绑定在线目标”；首次 GetAll 失败会打回
+    //   false 显示占位，成功或收到目标信号后恢复。
+    // m_haveState 表示本次目标生命周期内是否拿到过可信状态：用于区分
+    //   “首次失败清空占位”与“刷新失败保留已显示曲目”。
     bool m_connected = false;
+    bool m_serviceOnline = false;
+    bool m_subscribed = false;
+    QString m_subscribedService;
+    bool m_haveState = false;
     bool m_hasTrack = false;
     QString m_playbackStatus;
     QString m_title;
@@ -115,9 +137,16 @@ private:
     bool m_trackIdentityKnown = false;
     // 在途 GetAll 序号：切服务/重发/resetState 递增，迟到的 GetAll 回复必须丢弃。
     quint64 m_stateFetchSerial = 0;
+    // 在途 GetAll 的 watcher 与自有超时：默认 D-Bus 25s 悬挂会把恢复拖死，
+    // 这里用 4s 超时把它转成一次可退避的失败。
+    QDBusPendingCallWatcher *m_stateFetchWatcher = nullptr;
+    // 失败退避：仅在失败后启动的单次定时器，成功后停止；1s 起、30s 封顶。
+    // 注意：这不是常驻轮询定时器，无失败时永远处于停止状态。
+    QTimer m_stateRetryTimer;
+    int m_retryDelayMs = 1000;
+    QTimer m_stateFetchTimeout;
     // 在途 Position 查询序号，换曲/换服务/seek/Seeked/resetState 递增使其失效。
     quint64 m_positionRequestSeq = 0;
-    bool m_fetchFailed = false;
     qint64 m_positionMs = 0;
     qint64 m_lengthMs = 0;
     qint64 m_positionBaseMs = 0;

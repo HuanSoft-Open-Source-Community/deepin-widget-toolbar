@@ -12,6 +12,8 @@
 #include <QString>
 #include <QVariantList>
 
+#include <optional>
+
 // 小组件宿主共享的基础数据类型：
 // WidgetInfo（manifest 静态元数据）与 WidgetInstance（已添加实例）。
 // 作为依赖最底层，WidgetManager / WidgetGrid / WidgetPackage 等模块复用，
@@ -264,6 +266,47 @@ inline Edge edgeFromAnchors(int anchors, Edge fallback = EdgeRight)
     if (top && !bottom)
         return EdgeTop;
     return fallback;
+}
+
+// **严格**锚点判定（X11 几何纠偏用）：把 anchors 位掩码解析成面板所在边，
+// 无法唯一确定时返回 std::nullopt——调用方必须跳过本次几何纠偏，交给
+// dde-shell 模拟层的下一次 pass 收敛，绝不能按 fallback 边强改窗口几何。
+//
+// 合法组合共 8 种，分两类（layer-shell 下放置都无歧义）：
+//  1) 满跨组合（面板既有用法）：横向条 top=Top|Left|Right、bottom=Bottom|Left|Right；
+//     纵向面板 left=Left|Top|Bottom、right=Right|Top|Bottom——拉伸轴两条边同时
+//     锚定（由屏幕跨度决定尺寸），内容轴由 DLayerShellWindow.preferred* 声明；
+//  2) 单边组合：Top / Bottom / Left / Right 单独锚定（另一轴完全未约束）。
+//
+// 失败的组合包括：Left|Right、Top|Bottom（另一轴两条边同时锚定，既可能是满跨
+// 横向条也可能是满跨纵向面板，切换任务栏位置的瞬间会短暂出现——这正是必须
+// 跳过纠偏的过渡态）、四条边同时锚定，以及 Top|Left 这类"相邻两边"组合。
+// 注意与 edgeFromAnchors 的区别：后者是宽容的"单选方向 + fallback"，供弹窗
+// 定位等允许猜测的场景使用，行为保持不变。
+inline std::optional<Edge> strictEdgeFromAnchors(int anchors)
+{
+    const bool left = anchors & kAnchorLeft;
+    const bool right = anchors & kAnchorRight;
+    const bool top = anchors & kAnchorTop;
+    const bool bottom = anchors & kAnchorBottom;
+
+    // 满跨组合：拉伸轴两条边同时锚定，另一轴只锚定一条边
+    if (left && right && top != bottom)
+        return top ? EdgeTop : EdgeBottom;
+    if (top && bottom && left != right)
+        return left ? EdgeLeft : EdgeRight;
+
+    // 单边组合：只锚定一条边，其余三条均未锚定
+    if (left && !right && !top && !bottom)
+        return EdgeLeft;
+    if (right && !left && !top && !bottom)
+        return EdgeRight;
+    if (top && !bottom && !left && !right)
+        return EdgeTop;
+    if (bottom && !top && !left && !right)
+        return EdgeBottom;
+
+    return std::nullopt;
 }
 
 inline bool isHorizontalEdge(Edge edge)

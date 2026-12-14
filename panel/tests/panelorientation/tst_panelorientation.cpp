@@ -15,6 +15,8 @@
 #include <QSet>
 #include <QtTest>
 
+#include <optional>
+
 namespace {
 
 using WidgetTypes::PanelOrientation;
@@ -126,6 +128,12 @@ private Q_SLOTS:
     void panelRectFourEdges_data();
     void panelRectFourEdges();
     void panelRectRightMatchesLegacyFormula();
+    // ===== 严格锚点与 preferred 内容尺寸（切换任务栏位置的几何回归） =====
+    void strictAnchorEdges_data();
+    void strictAnchorEdges();
+    void preferredContentGeometry_data();
+    void preferredContentGeometry();
+    void preferredContentIgnoresStretchedWindowSize();
     void popupPreferenceOutside_data();
     void popupPreferenceOutside();
     void popupFallsInsideOrClamps_data();
@@ -610,6 +618,164 @@ void TestPanelOrientation::panelRectRightMatchesLegacyFormula()
     QCOMPARE(rect.x(), screen.right() + 1 - 380 - 20);
     QCOMPARE(rect.y(), screen.top() + 12);
     QCOMPARE(rect.height(), screen.height() - 12 - 16);
+}
+
+// ===== 严格锚点与 preferred 内容尺寸 =====
+
+void TestPanelOrientation::strictAnchorEdges_data()
+{
+    QTest::addColumn<int>("anchors");
+    QTest::addColumn<bool>("valid");
+    QTest::addColumn<int>("expected");
+    // 宽容版 edgeFromAnchors 对该掩码的结果（fallback 传 EdgeBottom）：用来锁定
+    // "新增严格判定不改变既有调用点行为"。
+    QTest::addColumn<int>("legacyExpected");
+
+    const int left = PanelGeometry::kAnchorLeft;
+    const int right = PanelGeometry::kAnchorRight;
+    const int top = PanelGeometry::kAnchorTop;
+    const int bottom = PanelGeometry::kAnchorBottom;
+    const int fallback = int(PanelGeometry::EdgeBottom);
+
+    // 8 种合法组合：四条边的满跨组合（拉伸轴两条边同时锚定，面板既有用法）
+    // + 四条边的单边组合（仅锚定一条边）。
+    QTest::newRow("top-full") << (top | left | right) << true << int(PanelGeometry::EdgeTop)
+                              << int(PanelGeometry::EdgeTop);
+    QTest::newRow("bottom-full") << (bottom | left | right) << true
+                                 << int(PanelGeometry::EdgeBottom)
+                                 << int(PanelGeometry::EdgeBottom);
+    QTest::newRow("left-full") << (left | top | bottom) << true
+                               << int(PanelGeometry::EdgeLeft)
+                               << int(PanelGeometry::EdgeLeft);
+    QTest::newRow("right-full") << (right | top | bottom) << true
+                                << int(PanelGeometry::EdgeRight)
+                                << int(PanelGeometry::EdgeRight);
+    QTest::newRow("top-single") << top << true << int(PanelGeometry::EdgeTop)
+                                << int(PanelGeometry::EdgeTop);
+    QTest::newRow("bottom-single") << bottom << true << int(PanelGeometry::EdgeBottom)
+                                   << int(PanelGeometry::EdgeBottom);
+    QTest::newRow("left-single") << left << true << int(PanelGeometry::EdgeLeft)
+                                 << int(PanelGeometry::EdgeLeft);
+    QTest::newRow("right-single") << right << true << int(PanelGeometry::EdgeRight)
+                                  << int(PanelGeometry::EdgeRight);
+
+    // 过渡/非法组合：无法唯一判定所在边，必须返回失败让调用方跳过本次纠偏。
+    // Left|Right、Top|Bottom 是切换任务栏位置瞬间（anchors 已变、方向尚未
+    // 定型）会短暂出现的组合。
+    QTest::newRow("none") << 0 << false << 0 << fallback;
+    QTest::newRow("left-right-transition") << (left | right) << false << 0 << fallback;
+    QTest::newRow("top-bottom-transition") << (top | bottom) << false << 0 << fallback;
+    QTest::newRow("all-four") << (top | bottom | left | right) << false << 0 << fallback;
+    // 相邻两边：宽容版按"先水平后垂直"的顺序猜成 Left/Right（这正是严格版
+    // 必须拒绝的模糊输入），严格版判失败。
+    QTest::newRow("top-left-adjacent") << (top | left) << false << 0
+                                       << int(PanelGeometry::EdgeLeft);
+    QTest::newRow("bottom-right-adjacent") << (bottom | right) << false << 0
+                                           << int(PanelGeometry::EdgeRight);
+}
+
+void TestPanelOrientation::strictAnchorEdges()
+{
+    QFETCH(int, anchors);
+    QFETCH(bool, valid);
+    QFETCH(int, expected);
+    QFETCH(int, legacyExpected);
+
+    const std::optional<PanelGeometry::Edge> edge =
+        PanelGeometry::strictEdgeFromAnchors(anchors);
+    QCOMPARE(edge.has_value(), valid);
+    if (valid)
+        QCOMPARE(int(*edge), expected);
+
+    // 兼容性：宽容版 edgeFromAnchors 的既有行为不变（行为锁定在数据表里）。
+    QCOMPARE(int(PanelGeometry::edgeFromAnchors(anchors, PanelGeometry::EdgeBottom)),
+             legacyExpected);
+}
+
+void TestPanelOrientation::preferredContentGeometry_data()
+{
+    QTest::addColumn<int>("edge");
+    QTest::addColumn<int>("preferredWidth");
+    QTest::addColumn<int>("preferredHeight");
+
+    // 与 main.qml 一致：横向条（top/bottom）内容高 422；纵向面板（left/right）
+    // 内容宽 380（contentWidth 360 + 2×contentPadding 10）。拉伸轴传 0 =
+    // 由屏幕跨度决定（与 WindowGuard 的调用方式相同）。
+    QTest::newRow("top") << int(PanelGeometry::EdgeTop) << 0 << 422;
+    QTest::newRow("bottom") << int(PanelGeometry::EdgeBottom) << 0 << 422;
+    QTest::newRow("left") << int(PanelGeometry::EdgeLeft) << 380 << 0;
+    QTest::newRow("right") << int(PanelGeometry::EdgeRight) << 380 << 0;
+}
+
+void TestPanelOrientation::preferredContentGeometry()
+{
+    QFETCH(int, edge);
+    QFETCH(int, preferredWidth);
+    QFETCH(int, preferredHeight);
+
+    const QRect screen(0, 0, 1920, 1080);
+    const int topMargin = 12;
+    const int rightMargin = 20;
+    const int bottomMargin = 16;
+    const int leftMargin = 24;
+    const QRect rect = PanelGeometry::panelRect(static_cast<PanelGeometry::Edge>(edge), screen,
+                                                preferredWidth, preferredHeight, topMargin,
+                                                rightMargin, bottomMargin, leftMargin);
+
+    QVERIFY2(screen.contains(rect), qPrintable(rectToString(rect)));
+    switch (edge) {
+    case PanelGeometry::EdgeTop:
+        QCOMPARE(rect.height(), 422);                       // 内容轴 = preferred 高
+        QCOMPARE(rect.width(), screen.width() - leftMargin - rightMargin); // 拉伸轴
+        break;
+    case PanelGeometry::EdgeBottom:
+        QCOMPARE(rect.height(), 422);
+        QCOMPARE(rect.width(), screen.width() - leftMargin - rightMargin);
+        QCOMPARE(rect.bottom(), screen.bottom() - bottomMargin);
+        break;
+    case PanelGeometry::EdgeLeft:
+        QCOMPARE(rect.width(), 380);                        // 内容轴 = preferred 宽
+        QCOMPARE(rect.height(), screen.height() - topMargin - bottomMargin); // 拉伸轴
+        break;
+    case PanelGeometry::EdgeRight:
+        QCOMPARE(rect.width(), 380);
+        QCOMPARE(rect.height(), screen.height() - topMargin - bottomMargin);
+        QCOMPARE(rect.right(), screen.right() - rightMargin);
+        break;
+    }
+}
+
+void TestPanelOrientation::preferredContentIgnoresStretchedWindowSize()
+{
+    // 回归：切换任务栏位置时，模拟层可能已把"非拉伸轴"写成全屏公式值
+    // （横向 1080−86−10=984 高、纵向 1900 宽）。WindowGuard 传入 preferred*
+    // 内容尺寸后，曲线必须按内容尺寸收敛，而不是把污染物当内容尺寸。
+    const QRect screen(0, 0, 1920, 1080);
+
+    // 纵向面板（right）：污染宽 1900 不再参与计算
+    const QRect rightPanel = PanelGeometry::panelRect(
+        PanelGeometry::EdgeRight, screen, 380, 0, 12, 20, 8, 10);
+    QCOMPARE(rightPanel.width(), 380);
+    QCOMPARE(rightPanel.x(), screen.right() + 1 - 380 - 20);
+    QVERIFY(rightPanel.left() >= screen.left()); // 不得出现 x=-66 这类越屏坐标
+
+    // 纵向面板（left）：x 由左边距决定，宽仍为内容宽
+    const QRect leftPanel = PanelGeometry::panelRect(
+        PanelGeometry::EdgeLeft, screen, 380, 0, 12, 20, 8, 10);
+    QCOMPARE(leftPanel.width(), 380);
+    QCOMPARE(leftPanel.x(), screen.left() + 10);
+
+    // 横向条（top/bottom）：污染高 984 不再参与计算
+    const QRect topPanel = PanelGeometry::panelRect(
+        PanelGeometry::EdgeTop, screen, 0, 422, 86, 10, 0, 10);
+    QCOMPARE(topPanel.height(), 422);
+    QCOMPARE(topPanel.y(), screen.top() + 86);
+    QCOMPARE(topPanel.width(), screen.width() - 10 - 10);
+
+    const QRect bottomPanel = PanelGeometry::panelRect(
+        PanelGeometry::EdgeBottom, screen, 0, 422, 0, 10, 10, 10);
+    QCOMPARE(bottomPanel.height(), 422);
+    QCOMPARE(bottomPanel.bottom(), screen.bottom() - 10);
 }
 
 void TestPanelOrientation::popupPreferenceOutside_data()
