@@ -729,6 +729,210 @@ Window {
     property int contentPadding: 10
     property int contentWidth: 360
 
+    // ===== 通透模式 =====
+    // 三档（Panel.immersionMode，DConfig 持久化）："off" 不启用（默认，行为与旧版一致）、
+    // "auto" 自动、"always" 始终。通透激活时隐藏 chrome 区（纵向为标题栏与底部按钮行，
+    // 横向为左右两侧轨道），卡片内容区扩展占用释放出的空间。
+    // 以下尺寸常量与下方对应 chrome 元素的实际尺寸一致（header/leftRail/rightRail/
+    // arrangeButton/addButton 直接引用它们），改尺寸只需改这里；它们同时用于热区判定
+    // 与 gridArea 边距插值。
+    readonly property int immersionHeaderHeight: 40
+    readonly property int immersionFooterHeight: 32
+    readonly property int immersionLeftRailWidth: 40
+    readonly property int immersionRightRailWidth: 88
+    readonly property int immersionGap: 8
+    // 自动模式：指针离开热区后进入通透的延时（ms）；点击「<」兜底按钮后临时展开的
+    // 保持时间（ms，悬停事件失效时也能手动展开一段时间）
+    readonly property int immersionLeaveDelay: 800
+    readonly property int immersionManualHoldDuration: 3000
+    // 当前模式与自动模式的运行时状态（不持久化，模式切换/面板隐藏时复位）
+    readonly property string immersionMode: Panel.immersionMode
+    property bool autoImmersed: false
+    property bool immersionManualHold: false
+    // 指针当前是否位于约定热区内（由 updateHotZoneHeld 主动写入）
+    property bool hotZoneHeld: false
+    // resetImmersionState 已调度热区延迟重算（用于合并同一轮事件内的多次 reset）
+    property bool immersionResetPending: false
+    readonly property bool immersionActive: root.immersionMode === "always"
+        || (root.immersionMode === "auto" && root.autoImmersed)
+    // 任一二级弹窗/菜单打开：期间不切换通透，避免弹窗定位与面板几何中途变化
+    readonly property bool panelPopupOpen: settingsDialog.visible || addPopup.visible
+        || aboutDialog.visible || widgetSettingsDialog.visible || appPickerDialog.visible
+        || contextMenu.visible || widgetContextMenu.visible
+    // 拖拽或弹窗期间冻结自动切换（不改状态，仅停止定时器）
+    readonly property bool immersionSuspended: root.dragging || root.panelPopupOpen
+    // 过渡进度：0=完整 chrome，1=完全通透。仅自动模式用弹簧动画（弹簧 3.0、阻尼 2.4、
+    // 质量 1.0，实测单调阻尼趋近、无回弹，约 1s 达 95%）；off/always 不做补间、直接瞬切。
+    property real immersionProgress: root.immersionActive ? 1 : 0
+    Behavior on immersionProgress {
+        enabled: root.immersionMode === "auto"
+        SpringAnimation {
+            spring: 3.0
+            damping: 2.4
+            mass: 1.0
+            epsilon: 0.001
+        }
+    }
+    // 供几何/透明度使用的钳制值（弹簧过冲不越界，避免边距为负或控件反向溢出）
+    readonly property real immersionAmount: Math.max(0, Math.min(1, root.immersionProgress))
+
+    // 热区判定：指针在面板内且位于约定 chrome 区（纵向：顶部标题栏带或底部按钮带；
+    // 横向：左侧轨道带或右侧轨道带）时为真。兜底「<」按钮自身不算热区——否则在
+    // 按钮上悬停/点击会立即恢复 chrome，按钮形同虚设。
+    function updateHotZoneHeld() {
+        if (!panelHover.hovered) {
+            root.hotZoneHeld = false
+            return
+        }
+        const p = panelHover.point.position
+        if (backupButton.visible
+                && p.x >= backupButton.x - 2
+                && p.x <= backupButton.x + backupButton.width + 2
+                && p.y >= backupButton.y - 2
+                && p.y <= backupButton.y + backupButton.height + 2) {
+            root.hotZoneHeld = false
+            return
+        }
+        if (root.horizontal) {
+            root.hotZoneHeld = p.x <= root.immersionLeftRailWidth + root.immersionGap
+                || p.x >= view.width - (root.immersionRightRailWidth + root.immersionGap)
+        } else {
+            root.hotZoneHeld = p.y <= root.immersionHeaderHeight + root.immersionGap
+                || p.y >= view.height - (root.immersionFooterHeight + root.immersionGap)
+        }
+    }
+
+    // 按当前状态重排自动模式：不在自动模式/面板隐藏 → 停止计时；已通透 → 停止计时；
+    // 热区内/手动保持/被拖拽弹窗冻结 → 停止计时；否则开始/继续"离开热区"倒计时。
+    function refreshAutoImmersion() {
+        if (root.immersionMode !== "auto" || !root.visible) {
+            immersionLeaveTimer.stop()
+            return
+        }
+        if (root.autoImmersed) {
+            immersionLeaveTimer.stop()
+            return
+        }
+        if (root.hotZoneHeld || root.immersionManualHold || root.immersionSuspended) {
+            immersionLeaveTimer.stop()
+            return
+        }
+        immersionLeaveTimer.restart()
+    }
+
+    // 指针位于热区时的即时处理：退出通透、消耗手动保持并停止计时。仅在未冻结
+    // （!immersionSuspended）时调用；冻结期间只记录 hotZoneHeld，解冻后再统一评估。
+    function consumeHotZoneHeld() {
+        if (!root.hotZoneHeld)
+            return
+        root.autoImmersed = false
+        root.immersionManualHold = false
+        immersionLeaveTimer.stop()
+        immersionManualHoldTimer.stop()
+    }
+
+    // 模式切换/面板隐藏/方向切换时只清理运行时自动状态，避免残留（如隐藏后再显示
+    // 仍停在通透态、或旧方向的热区结果影响新方向）。热区不在此处同步评估：方向切换
+    // 时 root.horizontal 已更新，但 view 的 width/height 绑定及布局可能要到本轮事件
+    // 处理结束才生效，同步判定会用到旧方向几何。改为 Qt.callLater 延迟到布局稳定后
+    // 按当前指针重算热区并 refresh——指针仍在热区内则保持展开，不在热区才启动离开
+    // 倒计时；同一轮事件内的多次 reset 只调度一次。
+    function resetImmersionState() {
+        immersionLeaveTimer.stop()
+        immersionManualHoldTimer.stop()
+        root.autoImmersed = false
+        root.immersionManualHold = false
+        // 先置 pending 再清 hotZoneHeld，使 onHotZoneHeldChanged 忽略这次清空
+        // （不按旧几何提前启动离开计时），待延迟重算得到新方向下的真实热区结果
+        if (root.immersionResetPending) {
+            root.hotZoneHeld = false
+            return
+        }
+        root.immersionResetPending = true
+        root.hotZoneHeld = false
+        Qt.callLater(function () {
+            root.immersionResetPending = false
+            root.updateHotZoneHeld()
+            root.refreshAutoImmersion()
+        })
+    }
+
+    // 点击「<」兜底按钮：仅在自动模式已通透且未冻结时临时取消通透。热区悬停正常时，
+    // 按钮隐藏后指针落入顶部/左侧热区，chrome 保持展开；若悬停事件失效，manualHold
+    // 让面板保持展开 immersionManualHoldDuration 后再按离开热区重新计时。
+    function cancelImmersionTemporarily() {
+        if (root.immersionMode !== "auto" || !root.autoImmersed || root.immersionSuspended)
+            return
+        root.autoImmersed = false
+        root.immersionManualHold = true
+        immersionManualHoldTimer.restart()
+        // autoImmersed 变化后 backupButton 才隐藏：立即重算一次热区，并延后到
+        // visible 绑定更新后再算一次，避免仍把原按钮矩形当作热区外
+        root.updateHotZoneHeld()
+        root.refreshAutoImmersion()
+        Qt.callLater(function () {
+            root.updateHotZoneHeld()
+            root.refreshAutoImmersion()
+        })
+    }
+
+    onImmersionModeChanged: root.resetImmersionState()
+    onImmersionSuspendedChanged: {
+        if (root.immersionSuspended) {
+            // 冻结期间只停计时，不改 autoImmersed/manualHold
+            immersionLeaveTimer.stop()
+            immersionManualHoldTimer.stop()
+            root.refreshAutoImmersion()
+            return
+        }
+        // 解冻：先按当前指针重算热区；指针在热区则此时退出通透并消耗手动保持，
+        // 再按剩余状态恢复计时（未被消耗的手动保持重新计时）
+        root.updateHotZoneHeld()
+        root.consumeHotZoneHeld()
+        if (root.immersionManualHold)
+            immersionManualHoldTimer.restart()
+        root.refreshAutoImmersion()
+    }
+    onHorizontalChanged: root.resetImmersionState()
+    onHotZoneHeldChanged: {
+        // 冻结期间只记录 hotZoneHeld（指针位置变化不改运行时状态），解冻时在
+        // onImmersionSuspendedChanged 中按最新热区统一处理；reset 等待布局稳定后
+        // 统一重算期间同样不响应（reset 主动清空 hotZoneHeld 不代表指针已离开热区）
+        if (root.immersionSuspended || root.immersionResetPending)
+            return
+        // 指针在热区：立即退出通透并消耗手动保持；不在热区则刷新离开计时
+        root.consumeHotZoneHeld()
+        root.refreshAutoImmersion()
+    }
+
+    // 离开热区倒计时：到期仍满足条件（自动模式、可见、不在热区、无手动保持、未冻结）
+    // 才进入通透
+    Timer {
+        id: immersionLeaveTimer
+        interval: root.immersionLeaveDelay
+        repeat: false
+        onTriggered: {
+            if (root.immersionMode !== "auto" || !root.visible)
+                return
+            if (root.hotZoneHeld || root.immersionManualHold || root.immersionSuspended)
+                return
+            root.autoImmersed = true
+        }
+    }
+    // 「<」按钮点击后的临时展开保持计时（冻结时停止；解冻时若仍保持则重新计时）
+    Timer {
+        id: immersionManualHoldTimer
+        interval: root.immersionManualHoldDuration
+        repeat: false
+        onTriggered: {
+            root.immersionManualHold = false
+            // 保持结束：按当前指针重算热区（指针可能仍停在原按钮位置的热区内），
+            // 仅当确实不在热区时 refresh 才启动离开计时
+            root.updateHotZoneHeld()
+            root.refreshAutoImmersion()
+        }
+    }
+
     // 边距绑定必须声明在 visible 之前：组件完成阶段按声明顺序求值绑定，
     // 先求值边距（初值即 contentPadding，见 DockMarginHelper）再求值 visible，
     // 保证窗口首次映射时 DLayerShellWindow 边距已非 0——否则 X11 模拟层以 0 边距
@@ -780,6 +984,12 @@ Window {
             // 异步就绪可能晚于窗口创建，DS.applet() 返回值又不可跟踪。边距数值
             // 本身已由 DockMarginHelper 里的绑定跟踪，无需靠轮询维持。
             dockMargin.restart()
+            // 通透：重新显示时按当前指针位置与模式重建自动状态（隐藏期间已复位）
+            root.updateHotZoneHeld()
+            root.refreshAutoImmersion()
+        } else {
+            // 隐藏时复位自动通透状态，避免下次打开还停在通透态
+            root.resetImmersionState()
         }
     }
     Component.onCompleted: {
@@ -788,6 +998,8 @@ Window {
         }
         updateGridPositions()
         dockMargin.restart()
+        root.updateHotZoneHeld()
+        root.refreshAutoImmersion()
     }
     function applyLayerFlags() {
         // X11 下用 flags 直接表达层级：置顶 = WindowStaysOnTopHint（_NET_WM_STATE_ABOVE，
@@ -948,6 +1160,16 @@ Window {
             bottomMargin: contentPadding
         }
 
+        // 指针悬停追踪（通透模式热区判定）：非侵入式 HoverHandler，不拦截点击/拖拽，
+        // blocking 默认 false，与其他 MouseArea/Handler 并存；祖先 Item=view，故
+        // point.position 即 view 内坐标。
+        HoverHandler {
+            id: panelHover
+            acceptedDevices: PointerDevice.Mouse
+            onHoveredChanged: root.updateHotZoneHeld()
+            onPointChanged: root.updateHotZoneHeld()
+        }
+
         // 标题栏空白处右键菜单：只接受右键，z:0 让上方 header RowLayout 正常拦截左键
         // 与 header 是兄弟 Item，独立锚定到同一标题栏区域，避免破坏 gridArea 对 header.bottom 的 anchor
         MouseArea {
@@ -957,9 +1179,12 @@ Window {
                 left: parent.left
                 right: parent.right
             }
-            height: 40
+            height: root.immersionHeaderHeight
             z: 0
-            visible: !root.horizontal
+            // 通透：淡出并在完全通透时隐藏/不可交互（关闭模式 amount 恒 0，行为与旧版一致）
+            visible: !root.horizontal && root.immersionAmount < 1
+            opacity: 1 - root.immersionAmount
+            enabled: !root.immersionActive
             acceptedButtons: Qt.RightButton
             onClicked: function(mouse) {
                 root.openContextMenuAt(headerContextArea, mouse.x, mouse.y)
@@ -974,9 +1199,11 @@ Window {
                 left: parent.left
                 right: parent.right
             }
-            height: 40
+            height: root.immersionHeaderHeight
             z: 1
-            visible: !root.horizontal
+            visible: !root.horizontal && root.immersionAmount < 1
+            opacity: 1 - root.immersionAmount
+            enabled: !root.immersionActive
             spacing: 8
 
             Item {
@@ -1011,13 +1238,16 @@ Window {
         // （视口 x=58、宽 W−164），纵向时整体隐藏，header/footer 布局不变。
         Item {
             id: leftRail
-            visible: root.horizontal
+            // 通透：横向布局下淡出并在完全通透时隐藏/不可交互
+            visible: root.horizontal && root.immersionAmount < 1
+            opacity: 1 - root.immersionAmount
+            enabled: !root.immersionActive
             anchors {
                 left: parent.left
                 top: parent.top
                 bottom: parent.bottom
             }
-            width: 40
+            width: root.immersionLeftRailWidth
 
             // 横向左轨空白处右键菜单（纵向标题栏/底栏的右键区域在横向下整体隐藏，
             // 这里补上同语义入口）：只接受右键，声明在 PinButton/标题之前使栈序
@@ -1070,13 +1300,16 @@ Window {
 
         Item {
             id: rightRail
-            visible: root.horizontal
+            // 通透：横向布局下淡出并在完全通透时隐藏/不可交互
+            visible: root.horizontal && root.immersionAmount < 1
+            opacity: 1 - root.immersionAmount
+            enabled: !root.immersionActive
             anchors {
                 right: parent.right
                 top: parent.top
                 bottom: parent.bottom
             }
-            width: 88
+            width: root.immersionRightRailWidth
 
             // 横向右轨空白处右键菜单：只接受右键，声明在两枚 Button 之前使栈序
             // 更低，按钮的左键点击与悬停不受影响，未被按钮消费的右键（两按钮
@@ -1128,15 +1361,28 @@ Window {
         // ===== 内容区：纵向 4 列 + 纵向滚动；横向 4 行 + 横向滚动 =====
         Item {
             id: gridArea
+            // 通透：内容区始终锚定 parent 四边，边距随 immersionAmount 在"chrome 占位"
+            // 与 0 之间插值（amount=0 时与旧几何逐像素一致：纵向顶部 40+8、底部 32+8；
+            // 横向左侧 40+8、右侧 88+8）。chrome 隐藏后卡片内容区自然扩展占用其空间，
+            // 不再依赖 header/addButton 的可见性；纵向仅高度增长（列宽不变），横向仅
+            // 宽度增长（列宽由 horizontalCellWidth 常量决定，卡片尺寸不变）。
             anchors {
-                top: root.horizontal ? parent.top : header.bottom
-                topMargin: root.horizontal ? 0 : 8
-                left: root.horizontal ? leftRail.right : parent.left
-                leftMargin: root.horizontal ? 8 : 0
-                right: root.horizontal ? rightRail.left : parent.right
-                rightMargin: root.horizontal ? 8 : 0
-                bottom: root.horizontal ? parent.bottom : addButton.top
-                bottomMargin: root.horizontal ? 0 : 8
+                top: parent.top
+                topMargin: root.horizontal
+                    ? 0
+                    : (root.immersionHeaderHeight + root.immersionGap) * (1 - root.immersionAmount)
+                left: parent.left
+                leftMargin: root.horizontal
+                    ? (root.immersionLeftRailWidth + root.immersionGap) * (1 - root.immersionAmount)
+                    : 0
+                right: parent.right
+                rightMargin: root.horizontal
+                    ? (root.immersionRightRailWidth + root.immersionGap) * (1 - root.immersionAmount)
+                    : 0
+                bottom: parent.bottom
+                bottomMargin: root.horizontal
+                    ? 0
+                    : (root.immersionFooterHeight + root.immersionGap) * (1 - root.immersionAmount)
             }
 
             // 空白处右键菜单：只接受右键，不影响组件左键长按拖拽
@@ -1302,7 +1548,10 @@ Window {
                 top: addButton.top
             }
             z: 0
-            visible: !root.horizontal
+            // 通透：纵向底部按钮带，同样淡出并在完全通透时隐藏/不可交互
+            visible: !root.horizontal && root.immersionAmount < 1
+            opacity: 1 - root.immersionAmount
+            enabled: !root.immersionActive
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.RightButton
@@ -1320,8 +1569,10 @@ Window {
                 bottom: parent.bottom
             }
             width: 88
-            height: 32
-            visible: !root.horizontal
+            height: root.immersionFooterHeight
+            visible: !root.horizontal && root.immersionAmount < 1
+            opacity: 1 - root.immersionAmount
+            enabled: !root.immersionActive
             text: qsTr("Arrange")
             z: 1
             onClicked: autoArrangeNow()
@@ -1335,8 +1586,10 @@ Window {
                 bottom: parent.bottom
             }
             width: 88
-            height: 32
-            visible: !root.horizontal
+            height: root.immersionFooterHeight
+            visible: !root.horizontal && root.immersionAmount < 1
+            opacity: 1 - root.immersionAmount
+            enabled: !root.immersionActive
             icon.name: "add"
             text: qsTr("Add")
             z: 1
@@ -1346,6 +1599,49 @@ Window {
                 var c = addButton.mapToItem(root.contentItem,
                                             addButton.width / 2, addButton.height / 2)
                 root.openPanelPopup(addPopup, c.y)
+            }
+        }
+
+        // ===== 通透模式兜底按钮「<」 =====
+        // 仅自动模式进入通透后显示，位于卡片内容区上层（z 高于卡片与拖拽预览），
+        // 半透明小圆钮；鼠标悬停事件失效时用户仍可点击它临时取消通透。
+        // 不在热区判定内（见 updateHotZoneHeld），悬停/点击不会抢占；off 与 always
+        // 不显示（always 需到设置页改回其他档位）。
+        Rectangle {
+            id: backupButton
+            anchors {
+                top: parent.top
+                left: parent.left
+                topMargin: 4
+                leftMargin: 4
+            }
+            width: 28
+            height: 28
+            radius: width / 2
+            z: 20
+            visible: root.immersionMode === "auto" && root.autoImmersed
+            color: palette.window
+            opacity: backupMouseArea.containsMouse ? 0.9 : 0.6
+            border.width: 1
+            border.color: palette.mid
+
+            Text {
+                anchors.centerIn: parent
+                text: "<"
+                font: DTK.fontManager.t6
+                color: palette.windowText
+            }
+
+            MouseArea {
+                id: backupMouseArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.cancelImmersionTemporarily()
+            }
+
+            Behavior on opacity {
+                NumberAnimation { duration: 120 }
             }
         }
     }
@@ -1590,6 +1886,9 @@ Window {
             gridFlickable.contentY = 0
             root.lastGridTopRow = root.gridTopRow
             dockMargin.restart()
+            // 通透：方向切换后热区判定与自动状态全部按新方向重建，避免旧方向的
+            // 热区/倒计时残留导致新布局错位（resetImmersionState 延迟到布局稳定后重算热区）
+            root.resetImmersionState()
         }
         // 任一避让开始（MMV / 外部面板）：收起全部二级弹窗。判断用聚合避让态，
         // 退出某一避让而另一仍在时不误开（closeAllPopups 只关不开）。

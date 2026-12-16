@@ -36,3 +36,6 @@
 
 # AgentTeams runtime state
 /.agent-teams/
+
+# meow-memory local database
+/.dsh-meow/

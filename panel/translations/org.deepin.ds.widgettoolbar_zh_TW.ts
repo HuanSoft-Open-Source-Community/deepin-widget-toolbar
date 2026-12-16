@@ -37,7 +37,7 @@
 <context>
     <name>AddWidgetPopup</name>
     <message>
-        <location filename="../package/AddWidgetPopup.qml" line="+137"/>
+        <location filename="../package/AddWidgetPopup.qml" line="+148"/>
         <source>Add widgets</source>
         <translation></translation>
     </message>
@@ -47,7 +47,7 @@
         <translation></translation>
     </message>
     <message>
-        <location line="+103"/>
+        <location line="+109"/>
         <source>Added</source>
         <translation></translation>
     </message>
@@ -57,7 +57,7 @@
         <translation></translation>
     </message>
     <message>
-        <location line="+26"/>
+        <location line="+31"/>
         <source>Added widgets</source>
         <translation></translation>
     </message>
@@ -132,7 +132,12 @@
         <translation>位置服務提示</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="-423"/>
+        <source>%1 widget(s) need more than 4 rows and are hidden in horizontal mode; switch to Left/Right to show them.</source>
+        <translation>%1 個小工具需要超過 4 行，橫向模式下已隱藏；切換到左/右位置即可顯示。</translation>
+    </message>
+    <message>
+        <location line="+431"/>
         <source>This card can use the Linux system location service (GeoClue) to get your current location and show local weather.</source>
         <translation>此卡片可使用 Linux 系統定位服務（GeoClue）取得目前位置，顯示當地天氣。</translation>
     </message>
@@ -247,7 +252,7 @@
 <context>
     <name>SettingsDialog</name>
     <message>
-        <location filename="../package/SettingsDialog.qml" line="+154"/>
+        <location filename="../package/SettingsDialog.qml" line="+192"/>
         <source>Card transparent mode</source>
         <translation></translation>
     </message>
@@ -272,22 +277,28 @@
         <translation></translation>
     </message>
     <message>
-        <location line="+35"/>
+        <location line="+40"/>
+        <source>Auto: after the pointer stays outside the hot zones (the top title bar and bottom button bar in vertical layout, or the left and right rails in horizontal layout) for 0.8s, hide the chrome bars and let cards fill the panel; move back into the hot zones or click &quot;&lt;&quot; to show them again. Always: hide the chrome bars permanently and do not show the &quot;&lt;&quot; button (switch back here to exit).</source>
+        <translation>自動：游標離開熱區（縱向佈局的頂部標題欄與底部按鈕欄，或橫向佈局的左側與右側軌道區域）0.8 秒後隱藏 chrome 區並讓卡片鋪滿面板；移回熱區或點擊「&lt;」即可重新顯示。始終：永久隱藏 chrome 區且不顯示「&lt;」按鈕（需回到設定中切換回來）。</translation>
+    </message>
+    <message>
+        <location line="+22"/>
         <source>Enable debug mode</source>
         <translation></translation>
     </message>
     <message>
-        <location line="-128"/>
+        <location line="-155"/>
         <source>Position</source>
         <translation>位置</translation>
     </message>
     <message>
         <location line="+13"/>
+        <location line="+114"/>
         <source>Auto</source>
         <translation>自動</translation>
     </message>
     <message>
-        <location line="-3"/>
+        <location line="-117"/>
         <source>Top</source>
         <translation>頂部</translation>
     </message>
@@ -312,7 +323,22 @@
         <translation>跟隨任務欄：%1</translation>
     </message>
     <message>
-        <location line="+95"/>
+        <location line="+99"/>
+        <source>Immersion mode</source>
+        <translation>通透模式</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Off</source>
+        <translation>關閉</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Always</source>
+        <translation>始終</translation>
+    </message>
+    <message>
+        <location line="+14"/>
         <source>%1 widget(s) need more than 4 rows and are hidden in horizontal mode; switch to Left/Right to show them.</source>
         <translation>%1 個小工具需要超過 4 行，橫向模式下已隱藏；切換到左/右位置即可顯示。</translation>
     </message>
@@ -372,12 +398,12 @@
 <context>
     <name>main</name>
     <message>
-        <location filename="../package/widgets/systemmonitor/main.qml" line="+266"/>
+        <location filename="../package/widgets/systemmonitor/main.qml" line="+395"/>
         <source>System Monitor</source>
         <translation></translation>
     </message>
     <message>
-        <location line="-193"/>
+        <location line="-313"/>
         <source>CPU</source>
         <translation></translation>
     </message>
@@ -463,26 +489,26 @@
         <translation></translation>
     </message>
     <message>
-        <location filename="../package/main.qml" line="+906"/>
-        <location line="+52"/>
+        <location filename="../package/main.qml" line="+1200"/>
+        <location line="+69"/>
         <source>Widget Toolbar</source>
         <translation></translation>
     </message>
     <message>
-        <location line="+213"/>
+        <location line="+246"/>
         <source>No widgets yet</source>
         <translation></translation>
     </message>
     <message>
-        <location line="-172"/>
-        <location line="+230"/>
+        <location line="-182"/>
+        <location line="+244"/>
         <source>Add</source>
         <translation></translation>
     </message>
     <message>
-        <location line="-243"/>
-        <location line="+227"/>
-        <location line="+39"/>
+        <location line="-257"/>
+        <location line="+239"/>
+        <location line="+84"/>
         <source>Arrange</source>
         <translation>整理</translation>
     </message>
@@ -522,7 +548,7 @@
         <translation></translation>
     </message>
     <message>
-        <location filename="../package/main.qml" line="+87"/>
+        <location filename="../package/main.qml" line="+95"/>
         <source>Small</source>
         <translation></translation>
     </message>
@@ -547,7 +573,7 @@
         <translation></translation>
     </message>
     <message>
-        <location line="+40"/>
+        <location line="+44"/>
         <source>Settings…</source>
         <translation></translation>
     </message>
@@ -555,6 +581,11 @@
         <location line="+6"/>
         <source>Remove</source>
         <translation></translation>
+    </message>
+    <message>
+        <location line="+108"/>
+        <source>%1 widget(s) need more than 4 rows and are hidden in horizontal mode; switch to Left/Right to show them.</source>
+        <translation>%1 個小工具需要超過 4 行，橫向模式下已隱藏；切換到左/右位置即可顯示。</translation>
     </message>
     <message>
         <location filename="../package/widgets/systemmonitor/main.qml" line="+1"/>
@@ -573,7 +604,7 @@
         <translation></translation>
     </message>
     <message>
-        <location line="+233"/>
+        <location line="+353"/>
         <source>No metrics enabled</source>
         <translation></translation>
     </message>

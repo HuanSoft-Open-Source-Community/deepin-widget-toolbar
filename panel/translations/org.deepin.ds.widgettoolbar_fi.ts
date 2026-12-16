@@ -37,7 +37,7 @@
 <context>
     <name>AddWidgetPopup</name>
     <message>
-        <location filename="../package/AddWidgetPopup.qml" line="+137"/>
+        <location filename="../package/AddWidgetPopup.qml" line="+148"/>
         <source>Add widgets</source>
         <translation></translation>
     </message>
@@ -47,7 +47,7 @@
         <translation></translation>
     </message>
     <message>
-        <location line="+103"/>
+        <location line="+109"/>
         <source>Added</source>
         <translation></translation>
     </message>
@@ -57,7 +57,7 @@
         <translation></translation>
     </message>
     <message>
-        <location line="+26"/>
+        <location line="+31"/>
         <source>Added widgets</source>
         <translation></translation>
     </message>
@@ -132,7 +132,12 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="-423"/>
+        <source>%1 widget(s) need more than 4 rows and are hidden in horizontal mode; switch to Left/Right to show them.</source>
+        <translation>%1 widget(s) tarvitsevat yli 4 riviä ja piilotetaan vaakasuorassa tilassa; vaihda Vasen/Oikea-asentoon näyttääksesi ne.</translation>
+    </message>
+    <message>
+        <location line="+431"/>
         <source>This card can use the Linux system location service (GeoClue) to get your current location and show local weather.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -247,7 +252,7 @@
 <context>
     <name>SettingsDialog</name>
     <message>
-        <location filename="../package/SettingsDialog.qml" line="+154"/>
+        <location filename="../package/SettingsDialog.qml" line="+192"/>
         <source>Card transparent mode</source>
         <translation></translation>
     </message>
@@ -283,11 +288,12 @@
     </message>
     <message>
         <location line="+3"/>
+        <location line="+114"/>
         <source>Auto</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+6"/>
+        <location line="-108"/>
         <source>Follows the dock: %1</source>
         <translation type="unfinished"></translation>
     </message>
@@ -307,7 +313,27 @@
         <translation></translation>
     </message>
     <message>
-        <location line="+21"/>
+        <location line="+25"/>
+        <source>Immersion mode</source>
+        <translation>Immersiotila</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Off</source>
+        <translation>Pois</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Always</source>
+        <translation>Aina</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>Auto: after the pointer stays outside the hot zones (the top title bar and bottom button bar in vertical layout, or the left and right rails in horizontal layout) for 0.8s, hide the chrome bars and let cards fill the panel; move back into the hot zones or click &quot;&lt;&quot; to show them again. Always: hide the chrome bars permanently and do not show the &quot;&lt;&quot; button (switch back here to exit).</source>
+        <translation>Automaattinen: kun osoitin on pysynyt 0,8 s aktiivisten alueiden (pystysuorassa asettelussa yläpuolinen otsikkopalkki ja alapuolinen painikepalkki, vaakasuorassa asettelussa vasen ja oikea sivupalkki) ulkopuolella, käyttöliittymäpalkit piilotetaan ja kortit täyttävät paneelin; palaa aktiivisille alueille tai napsauta «&lt;»-painiketta näyttääksesi ne uudelleen. Aina: käyttöliittymäpalkit piilotetaan pysyvästi eikä «&lt;»-painiketta näytetä (palaa tähän poistuaksesi).</translation>
+    </message>
+    <message>
+        <location line="+8"/>
         <source>%1 widget(s) need more than 4 rows and are hidden in horizontal mode; switch to Left/Right to show them.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -372,12 +398,12 @@
 <context>
     <name>main</name>
     <message>
-        <location filename="../package/widgets/systemmonitor/main.qml" line="+266"/>
+        <location filename="../package/widgets/systemmonitor/main.qml" line="+395"/>
         <source>System Monitor</source>
         <translation></translation>
     </message>
     <message>
-        <location line="-193"/>
+        <location line="-313"/>
         <source>CPU</source>
         <translation></translation>
     </message>
@@ -463,26 +489,26 @@
         <translation></translation>
     </message>
     <message>
-        <location filename="../package/main.qml" line="+906"/>
-        <location line="+52"/>
+        <location filename="../package/main.qml" line="+1200"/>
+        <location line="+69"/>
         <source>Widget Toolbar</source>
         <translation></translation>
     </message>
     <message>
-        <location line="+213"/>
+        <location line="+246"/>
         <source>No widgets yet</source>
         <translation></translation>
     </message>
     <message>
-        <location line="-172"/>
-        <location line="+230"/>
+        <location line="-182"/>
+        <location line="+244"/>
         <source>Add</source>
         <translation></translation>
     </message>
     <message>
-        <location line="-243"/>
-        <location line="+227"/>
-        <location line="+39"/>
+        <location line="-257"/>
+        <location line="+239"/>
+        <location line="+84"/>
         <source>Arrange</source>
         <translation>Järjestä</translation>
     </message>
@@ -522,7 +548,7 @@
         <translation></translation>
     </message>
     <message>
-        <location filename="../package/main.qml" line="+87"/>
+        <location filename="../package/main.qml" line="+95"/>
         <source>Small</source>
         <translation></translation>
     </message>
@@ -547,7 +573,7 @@
         <translation></translation>
     </message>
     <message>
-        <location line="+40"/>
+        <location line="+44"/>
         <source>Settings…</source>
         <translation></translation>
     </message>
@@ -555,6 +581,11 @@
         <location line="+6"/>
         <source>Remove</source>
         <translation></translation>
+    </message>
+    <message>
+        <location line="+108"/>
+        <source>%1 widget(s) need more than 4 rows and are hidden in horizontal mode; switch to Left/Right to show them.</source>
+        <translation>%1 widget(s) tarvitsevat yli 4 riviä ja piilotetaan vaakasuorassa tilassa; vaihda Vasen/Oikea-asentoon näyttääksesi ne.</translation>
     </message>
     <message>
         <location filename="../package/widgets/systemmonitor/main.qml" line="+1"/>
@@ -573,7 +604,7 @@
         <translation></translation>
     </message>
     <message>
-        <location line="+233"/>
+        <location line="+353"/>
         <source>No metrics enabled</source>
         <translation></translation>
     </message>

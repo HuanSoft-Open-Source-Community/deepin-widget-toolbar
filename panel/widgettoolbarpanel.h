@@ -60,6 +60,11 @@ class WidgetToolbarPanel : public DPanel
     Q_PROPERTY(bool panelAvoided READ panelAvoided NOTIFY panelAvoidedChanged FINAL)
     // 调试模式开关：全局启用/禁用面板的调试日志系统。默认关闭，仅在故障排查时开启
     Q_PROPERTY(bool debugMode READ debugMode WRITE setDebugMode NOTIFY debugModeChanged FINAL)
+    // 通透模式（三档字符串，DConfig 持久化）："off"（不启用，默认，行为与旧版一致）/
+    // "auto"（鼠标离开顶部/底部与左侧/右侧热区一小段时间后自动进入通透，移回热区
+    // 或点击左上角「<」兜底按钮临时取消）/"always"（始终通透）。"always" 不显示
+    // 「<」按钮，需回到设置页改为其他档位；非法值归一化为 "off"。
+    Q_PROPERTY(QString immersionMode READ immersionMode WRITE setImmersionMode NOTIFY immersionModeChanged FINAL)
     // 应用版本：来自 CMake 工程版本（编译期注入 WIDGETTOOLBAR_VERSION），
     // 关于对话框直接读它，避免 QML 里再维护一份手写版本号。
     Q_PROPERTY(QString appVersion READ appVersion CONSTANT)
@@ -109,6 +114,8 @@ public:
     QString appVersion() const;
     bool debugMode() const;
     void setDebugMode(bool debugMode);
+    QString immersionMode() const;
+    void setImmersionMode(const QString &immersionMode);
 
     QString panelPosition() const;
     void setPanelPosition(const QString &panelPosition);
@@ -158,6 +165,7 @@ Q_SIGNALS:
     void multitaskAvoidedChanged(bool multitaskAvoided);
     void panelAvoidedChanged(bool panelAvoided);
     void debugModeChanged(bool debugMode);
+    void immersionModeChanged(const QString &immersionMode);
     void panelPositionChanged(const QString &panelPosition);
     void resolvedPositionChanged(const QString &resolvedPosition);
     void positionReadyChanged(bool positionReady);
@@ -223,6 +231,8 @@ private:
     // 应答（迟到的旧值不得覆盖更新的信号值）
     bool m_multitaskSignalSeen = false;
     bool m_debugMode = false;                      // Debug logging switch (DConfig managed)
+    // 通透模式三档："off"/"auto"/"always"，默认 off（DConfig 持久化，见 setImmersionMode）
+    QString m_immersionMode = QStringLiteral("off");
 
     WidgetManager *m_widgetManager = nullptr;
     WidgetListModel *m_widgetListModel = nullptr;

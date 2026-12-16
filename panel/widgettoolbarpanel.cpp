@@ -52,6 +52,16 @@ WidgetTypes::PanelPosition dockPositionFromConfig(DConfig *dockConfig)
     return WidgetTypes::positionFromString(value, WidgetTypes::PanelPosition::Auto);
 }
 
+// 通透模式配置归一化：DConfig 存字符串 "off"/"auto"/"always"（忽略首尾空白与
+// 大小写）；其余任何值都回退 "off"，保证默认（不启用）与旧行为一致。
+QString normalizeImmersionMode(const QString &raw)
+{
+    const QString normalized = raw.trimmed().toLower();
+    if (normalized == QLatin1String("auto") || normalized == QLatin1String("always"))
+        return normalized;
+    return QStringLiteral("off");
+}
+
 PanelGeometry::Edge edgeForPosition(WidgetTypes::PanelPosition position)
 {
     switch (position) {
@@ -160,11 +170,21 @@ bool WidgetToolbarPanel::init()
         m_networkConsentGranted = m_config->value("networkConsentGranted", false).toBool();
         m_locationConsentGranted = m_config->value("locationConsentGranted", false).toBool();
         m_locationConsentPrompted = m_config->value("locationConsentPrompted", false).toBool();
+        // 通透模式：三档字符串，非法值回退 off；只告警一次（启动时读到的持久化值）
+        const QString rawImmersion =
+            m_config->value(QStringLiteral("immersionMode"), QStringLiteral("off")).toString();
+        m_immersionMode = normalizeImmersionMode(rawImmersion);
+        const QString normalizedImmersion = rawImmersion.trimmed().toLower();
+        if (!normalizedImmersion.isEmpty()
+            && normalizedImmersion != m_immersionMode) {
+            qWarning() << "invalid widget toolbar immersion mode" << rawImmersion
+                       << "in DConfig, falling back to off";
+        }
     } else {
         qWarning() << "DConfig invalid, use defaults (visible=true, pinned=true,"
                       " cardTransparent=false, showCardNames=true,"
                       " networkConsentGranted=false, locationConsentGranted=false,"
-                      " locationConsentPrompted=false)";
+                      " locationConsentPrompted=false, immersionMode=off)";
     }
 
     // 位置授权归一化：granted 一旦为真即视为授权弹窗已展示过（兼容只写 granted
@@ -292,6 +312,18 @@ bool WidgetToolbarPanel::init()
                 }
                 return;
             }
+            // 通透模式：外部（控制中心/命令行/设置对话框）改动后即时生效。
+            // 自身 setImmersionMode 的写入会因值相等在此被忽略，不产生回环。
+            if (key == QLatin1String("immersionMode")) {
+                const QString normalized = normalizeImmersionMode(
+                    m_config->value(key, QStringLiteral("off")).toString());
+                if (m_immersionMode != normalized) {
+                    m_immersionMode = normalized;
+                    DEBUG_LOG(panel, QStringLiteral("immersionMode -> %1").arg(m_immersionMode));
+                    Q_EMIT immersionModeChanged(m_immersionMode);
+                }
+                return;
+            }
             if (key != QLatin1String("debugMode"))
                 return;
             const bool enabled = m_config->value(key, false).toBool();
@@ -313,12 +345,13 @@ bool WidgetToolbarPanel::init()
         });
     }
     DEBUG_LOG(panel, QString("panel init: debugMode=%1, visible=%2, pinned=%3, "
-                             "cardTransparent=%4, showCardNames=%5")
+                             "cardTransparent=%4, showCardNames=%5, immersionMode=%6")
                          .arg(m_debugMode)
                          .arg(m_visible)
                          .arg(m_pinned)
                          .arg(m_cardTransparent)
-                         .arg(m_showCardNames));
+                         .arg(m_showCardNames)
+                         .arg(m_immersionMode));
 
     // 注册 D-Bus 服务，供托盘触发按钮控制显隐
     QDBusConnection bus = QDBusConnection::sessionBus();
@@ -846,6 +879,29 @@ void WidgetToolbarPanel::autoArrange()
 bool WidgetToolbarPanel::debugMode() const
 {
     return m_debugMode;
+}
+
+QString WidgetToolbarPanel::immersionMode() const
+{
+    return m_immersionMode;
+}
+
+// 通透模式三档（off/auto/always）：与其余面板级开关同范式——先归一化、判等早退，
+// 再持久化 DConfig、发信号；QML 侧只读写 Panel.immersionMode，动画与热区逻辑在 QML。
+void WidgetToolbarPanel::setImmersionMode(const QString &immersionMode)
+{
+    const QString normalized = normalizeImmersionMode(immersionMode);
+    if (normalized != immersionMode.trimmed().toLower()) {
+        qWarning() << "invalid widget toolbar immersion mode" << immersionMode
+                   << "falling back to off";
+    }
+    if (m_immersionMode == normalized)
+        return;
+    m_immersionMode = normalized;
+    if (m_config && m_config->isValid())
+        m_config->setValue(QStringLiteral("immersionMode"), normalized);
+    DEBUG_LOG(panel, QStringLiteral("immersionMode -> %1").arg(normalized));
+    Q_EMIT immersionModeChanged(normalized);
 }
 
 // 调试模式开关：与其余面板级开关同范式——先持久化、后发信号，QML 侧只读写

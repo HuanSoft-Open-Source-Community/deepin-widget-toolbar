@@ -45,6 +45,22 @@
             ]
         },
         {
+            "key": "style",
+            "type": "enum",
+            "label": "Spectrum style",
+            "label[zh_CN]": "频谱样式",
+            "default": "bars",
+            "options": [
+                { "value": "bars", "label": "Bars", "label[zh_CN]": "柱状" },
+                { "value": "wave", "label": "Wave", "label[zh_CN]": "波形" },
+                { "value": "dots", "label": "Dot matrix", "label[zh_CN]": "点阵" },
+                { "value": "mirror", "label": "Mirror", "label[zh_CN]": "镜像" },
+                { "value": "radial", "label": "Radial", "label[zh_CN]": "环形" },
+                { "value": "ridge", "label": "Ridge", "label[zh_CN]": "山脊" },
+                { "value": "spark", "label": "Sparks", "label[zh_CN]": "星火" }
+            ]
+        },
+        {
             "key": "amplitude",
             "type": "integer",
             "label": "Amplitude",
