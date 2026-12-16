@@ -68,6 +68,17 @@
             "permissions": "readwrite",
             "visibility": "private"
         },
+        "immersionMode": {
+            "value": "off",
+            "serial": 0,
+            "flags": [],
+            "name": "Immersion mode",
+            "name[zh_CN]": "通透模式",
+            "description": "Immersive panel mode: off (default, unchanged behavior); auto (after the pointer stays outside the hot zones for 0.8s, hide the chrome bars and let cards fill the panel. Hot zones: the top title bar and bottom button bar in vertical layout, or the left and right rails in horizontal layout. Moving back into the hot zones or clicking the translucent \"<\" button in the top-left corner temporarily cancels immersion; the transition uses a spring animation); always (chrome stays hidden and the \"<\" button is not shown; switch back in Settings to exit). Invalid or missing values fall back to off",
+            "description[zh_CN]": "面板通透模式：off（不启用，默认，行为与旧版一致）；auto（鼠标离开热区 0.8 秒后隐藏 chrome 区并让卡片铺满面板。热区：纵向布局的顶部标题栏与底部按钮栏，或横向布局的左侧与右侧轨道区域。鼠标移回热区或点击左上角半透明「<」按钮可临时取消通透；以弹性动画过渡）；always（始终隐藏 chrome 区且不显示「<」按钮，需在设置中改回其他档位）。非法或缺失值回退到 off",
+            "permissions": "readwrite",
+            "visibility": "private"
+        },
         "networkConsentGranted": {
             "value": false,
             "serial": 0,

@@ -37,7 +37,7 @@
 <context>
     <name>AddWidgetPopup</name>
     <message>
-        <location filename="../package/AddWidgetPopup.qml" line="+137"/>
+        <location filename="../package/AddWidgetPopup.qml" line="+148"/>
         <source>Add widgets</source>
         <translation>添加小组件</translation>
     </message>
@@ -47,7 +47,7 @@
         <translation>可用小组件</translation>
     </message>
     <message>
-        <location line="+103"/>
+        <location line="+109"/>
         <source>Added</source>
         <translation>已添加</translation>
     </message>
@@ -57,7 +57,7 @@
         <translation>添加</translation>
     </message>
     <message>
-        <location line="+26"/>
+        <location line="+31"/>
         <source>Added widgets</source>
         <translation>已添加的小组件</translation>
     </message>
@@ -132,7 +132,12 @@
         <translation>位置服务提示</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="-423"/>
+        <source>%1 widget(s) need more than 4 rows and are hidden in horizontal mode; switch to Left/Right to show them.</source>
+        <translation>%1 个小组件需要超过 4 行，横向模式下已隐藏；切换到左/右位置即可显示。</translation>
+    </message>
+    <message>
+        <location line="+431"/>
         <source>This card can use the Linux system location service (GeoClue) to get your current location and show local weather.</source>
         <translation>此卡片可使用 Linux 系统定位服务（GeoClue）获取当前位置，显示当地天气。</translation>
     </message>
@@ -247,7 +252,7 @@
 <context>
     <name>SettingsDialog</name>
     <message>
-        <location filename="../package/SettingsDialog.qml" line="+154"/>
+        <location filename="../package/SettingsDialog.qml" line="+192"/>
         <source>Card transparent mode</source>
         <translation>卡片透明模式</translation>
     </message>
@@ -272,22 +277,28 @@
         <translation>显示卡片名称</translation>
     </message>
     <message>
-        <location line="+35"/>
+        <location line="+40"/>
+        <source>Auto: after the pointer stays outside the hot zones (the top title bar and bottom button bar in vertical layout, or the left and right rails in horizontal layout) for 0.8s, hide the chrome bars and let cards fill the panel; move back into the hot zones or click &quot;&lt;&quot; to show them again. Always: hide the chrome bars permanently and do not show the &quot;&lt;&quot; button (switch back here to exit).</source>
+        <translation>自动：指针离开热区（纵向布局的顶部标题栏与底部按钮栏，或横向布局的左侧与右侧轨道区域）0.8 秒后隐藏 chrome 区并让卡片铺满面板；移回热区或点击「&lt;」即可重新显示。始终：永久隐藏 chrome 区且不显示「&lt;」按钮（需回到设置中切换回来）。</translation>
+    </message>
+    <message>
+        <location line="+22"/>
         <source>Enable debug mode</source>
         <translation>启用调试日志</translation>
     </message>
     <message>
-        <location line="-128"/>
+        <location line="-155"/>
         <source>Position</source>
         <translation>位置</translation>
     </message>
     <message>
         <location line="+13"/>
+        <location line="+114"/>
         <source>Auto</source>
         <translation>自动</translation>
     </message>
     <message>
-        <location line="-3"/>
+        <location line="-117"/>
         <source>Top</source>
         <translation>顶部</translation>
     </message>
@@ -312,7 +323,22 @@
         <translation>跟随任务栏：%1</translation>
     </message>
     <message>
-        <location line="+95"/>
+        <location line="+99"/>
+        <source>Immersion mode</source>
+        <translation>通透模式</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>Off</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Always</source>
+        <translation>始终</translation>
+    </message>
+    <message>
+        <location line="+14"/>
         <source>%1 widget(s) need more than 4 rows and are hidden in horizontal mode; switch to Left/Right to show them.</source>
         <translation>%1 个小组件需要超过 4 行，横向模式下已隐藏；切换到左/右位置即可显示。</translation>
     </message>
@@ -372,36 +398,36 @@
 <context>
     <name>main</name>
     <message>
-        <location filename="../package/main.qml" line="+906"/>
-        <location line="+52"/>
+        <location filename="../package/main.qml" line="+1200"/>
+        <location line="+69"/>
         <source>Widget Toolbar</source>
         <translation>小组件工具栏</translation>
     </message>
     <message>
-        <location line="+213"/>
+        <location line="+246"/>
         <source>No widgets yet</source>
         <translation>还没有小组件</translation>
     </message>
     <message>
-        <location line="-172"/>
-        <location line="+230"/>
+        <location line="-182"/>
+        <location line="+244"/>
         <source>Add</source>
         <translation>添加</translation>
     </message>
     <message>
-        <location line="-243"/>
-        <location line="+227"/>
-        <location line="+39"/>
+        <location line="-257"/>
+        <location line="+239"/>
+        <location line="+84"/>
         <source>Arrange</source>
         <translation>整理</translation>
     </message>
     <message>
-        <location filename="../package/widgets/systemmonitor/main.qml" line="+266"/>
+        <location filename="../package/widgets/systemmonitor/main.qml" line="+395"/>
         <source>System Monitor</source>
         <translation>系统监视器</translation>
     </message>
     <message>
-        <location line="-193"/>
+        <location line="-313"/>
         <source>CPU</source>
         <translation>CPU</translation>
     </message>
@@ -522,7 +548,7 @@
         <translation>关于</translation>
     </message>
     <message>
-        <location line="+87"/>
+        <location line="+95"/>
         <source>Small</source>
         <translation>小</translation>
     </message>
@@ -547,7 +573,7 @@
         <translation>大</translation>
     </message>
     <message>
-        <location line="+40"/>
+        <location line="+44"/>
         <source>Settings…</source>
         <translation>设置…</translation>
     </message>
@@ -555,6 +581,11 @@
         <location line="+6"/>
         <source>Remove</source>
         <translation>移除</translation>
+    </message>
+    <message>
+        <location line="+108"/>
+        <source>%1 widget(s) need more than 4 rows and are hidden in horizontal mode; switch to Left/Right to show them.</source>
+        <translation>%1 个小组件需要超过 4 行，横向模式下已隐藏；切换到左/右位置即可显示。</translation>
     </message>
     <message>
         <location filename="../package/widgets/systemmonitor/main.qml" line="+1"/>
@@ -573,7 +604,7 @@
         <translation>NPU</translation>
     </message>
     <message>
-        <location line="+233"/>
+        <location line="+353"/>
         <source>No metrics enabled</source>
         <translation>未启用任何指标</translation>
     </message>

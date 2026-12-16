@@ -10,8 +10,8 @@ import org.deepin.ds 1.0
 
 // 设置弹出面板（与添加小组件面板同框架）：
 //  - 基于 PanelPopup（DPanel 辅助窗口）：无 Qt 窗口标题、失焦自动关闭、跟随主窗口定位
-//  - 面板显示、置顶、卡片透明模式、卡片名称显示四项，直接写回 Panel 属性
-//    （经 DConfig 持久化）
+//  - 位置、面板显示、置顶、卡片透明模式、卡片名称显示、通透模式、调试模式，直接写回
+//    Panel 属性（经 DConfig 持久化）
 PanelPopup {
     id: control
 
@@ -21,9 +21,10 @@ PanelPopup {
     windowTitle: "dde-shell/widgettoolbar-settings"
 
     width: 320
-    // 六行设置（含位置与调试模式）：12 上下边距 + 标题行 + 6×(行高≈30 + 间距 12)，
-    // 位置行的下拉框比其他行高一点，多留少量余量；横向隐藏提示出现时再加高。
-    height: 316 + (hiddenHint.visible ? 44 : 0)
+    // 七行设置（位置、面板显示、置顶、卡片透明模式、卡片名称显示、通透模式、调试模式）：
+    // 12 上下边距 + 标题行 + 7×(行高≈30 + 间距 12)，位置/通透模式的下拉框比其他行高一点，
+    // 多留少量余量；横向隐藏提示出现时再加高。
+    height: 358 + (hiddenHint.visible ? 44 : 0)
 
     // 布局修订号：实例增删/尺寸共享变化（manager.instancesChanged）后自增，
     // 驱动下方隐藏计数重新求值——Q_INVOKABLE 的返回值不会被 QML 绑定跟踪。
@@ -55,11 +56,22 @@ PanelPopup {
         let index = positionCombo.positionValues.indexOf(Panel.panelPosition)
         positionCombo.currentIndex = index >= 0 ? index : 0
     }
-    onVisibleChanged: {
-        if (visible)
-            control.syncPositionSelection()
+    // 通透模式下拉框同样不设普通绑定（理由同上）：每次打开、模式变化（含外部
+    // DConfig 改动）与用户选择后显式同步。
+    function syncImmersionSelection() {
+        let index = immersionCombo.immersionValues.indexOf(Panel.immersionMode)
+        immersionCombo.currentIndex = index >= 0 ? index : 0
     }
-    Component.onCompleted: control.syncPositionSelection()
+    onVisibleChanged: {
+        if (visible) {
+            control.syncPositionSelection()
+            control.syncImmersionSelection()
+        }
+    }
+    Component.onCompleted: {
+        control.syncPositionSelection()
+        control.syncImmersionSelection()
+    }
 
     // 右上角圆形叉号关闭按钮
     Rectangle {
@@ -79,6 +91,9 @@ PanelPopup {
             target: Panel
             function onPanelPositionChanged() {
                 control.syncPositionSelection()
+            }
+            function onImmersionModeChanged() {
+                control.syncImmersionSelection()
             }
         }
 
@@ -210,6 +225,33 @@ PanelPopup {
                     // 关闭时布局逐像素回到旧行为
                     checked: Panel.showCardNames
                     onToggled: Panel.showCardNames = checked
+                }
+            }
+
+            // 通透模式三档：关闭（默认，行为与旧版一致）/ 自动 / 始终。模式值经
+            // Panel.immersionMode 写入 DConfig；auto 的动画与热区逻辑在 main.qml。
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("Immersion mode")
+                    font: DTK.fontManager.t6
+                    color: palette.windowText
+                }
+
+                ComboBox {
+                    id: immersionCombo
+                    Layout.preferredWidth: 160
+                    readonly property var immersionValues: ["off", "auto", "always"]
+                    model: [qsTr("Off"), qsTr("Auto"), qsTr("Always")]
+                    onActivated: function (index) {
+                        Panel.immersionMode = immersionValues[index]
+                        control.syncImmersionSelection()
+                    }
+                    ToolTip.visible: hovered
+                    ToolTip.text: qsTr("Auto: after the pointer stays outside the hot zones (the top title bar and bottom button bar in vertical layout, or the left and right rails in horizontal layout) for 0.8s, hide the chrome bars and let cards fill the panel; move back into the hot zones or click \"<\" to show them again. Always: hide the chrome bars permanently and do not show the \"<\" button (switch back here to exit).")
                 }
             }
 

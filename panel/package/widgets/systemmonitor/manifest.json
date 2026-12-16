@@ -67,6 +67,23 @@
             "default": true
         },
         {
+            "key": "chartStyle",
+            "type": "enum",
+            "label": "Chart style",
+            "label[zh_CN]": "图表样式",
+            "default": "bar",
+            "options": [
+                { "value": "bar", "label": "Bar", "label[zh_CN]": "条形进度条" },
+                { "value": "blocks", "label": "Segments", "label[zh_CN]": "分段方块" },
+                { "value": "ring", "label": "Ring gauges", "label[zh_CN]": "环形仪表" },
+                { "value": "gauge", "label": "Half-ring gauge", "label[zh_CN]": "半环仪表" },
+                { "value": "dots", "label": "LED dots", "label[zh_CN]": "LED 点阵" },
+                { "value": "ticks", "label": "Tick ruler", "label[zh_CN]": "刻度标尺" },
+                { "value": "liquid", "label": "Liquid fill", "label[zh_CN]": "液面填充" },
+                { "value": "line", "label": "Line chart", "label[zh_CN]": "折线趋势图" }
+            ]
+        },
+        {
             "key": "refreshInterval",
             "type": "enum",
             "label": "Refresh interval",
