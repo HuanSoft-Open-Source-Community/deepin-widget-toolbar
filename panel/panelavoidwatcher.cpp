@@ -17,6 +17,8 @@
 
 #include <xcb/xcb.h>
 
+#include <cstring>
+
 DS_USE_NAMESPACE
 
 Q_LOGGING_CATEGORY(panelAvoidLog, "ds.widgettoolbar.panelavoid")
@@ -48,6 +50,26 @@ constexpr int kMinRealPanelWidth = 32;
 // 独管（reconcile R6），深度不足不再可能误撤避让。
 constexpr int kMaxScanDepth = 4;
 constexpr int kWalkWindowBudget = 4000;
+
+// ICCCM WM_STATE 的 Iconic 值：窗口被 WM 最小化/图标化。KWin X11 最小化窗
+// 仍保持 map_state==VIEWABLE，只把 WM_STATE 置 Iconic 并加 EWMH HIDDEN 状态，
+// 故必须由属性而非 map_state 判离场。
+constexpr uint32_t kWMStateIconic = 3;
+
+// 一次性 intern 属性原子；失败返回 XCB_ATOM_NONE，调用方据此跳过对应属性判据
+//（回退其它判据/map_state，不把“读不到”当成已最小化）。
+xcb_atom_t internAtom(xcb_connection_t *conn, const char *name)
+{
+    auto *reply = xcb_intern_atom_reply(
+        conn,
+        xcb_intern_atom(conn, 0, static_cast<uint16_t>(std::strlen(name)), name),
+        nullptr);
+    if (!reply)
+        return XCB_ATOM_NONE;
+    const xcb_atom_t atom = reply->atom;
+    free(reply);
+    return atom;
+}
 
 // 从已发出的 get_property cookie 收取文本（批量预筛用：先发齐再收）
 QString readTextCookie(xcb_connection_t *conn, xcb_get_property_cookie_t cookie)
@@ -175,6 +197,13 @@ void PanelAvoidWatcher::start()
     for (int i = 0; i < screenNum; ++i)
         xcb_screen_next(&it);
     m_root = it.data->root;
+
+    // 在场判据属性原子（按连接生命周期只 intern 一次）：PropertyNotify 事件逐
+    // 事件比对与 isMinimizedOrHidden 读属性共用。失败返回 NONE 时对应判据自动
+    // 跳过（回退 WM_STATE/map_state），不会把缺失属性当离场证据。
+    m_atomWmState = internAtom(m_conn, "WM_STATE");
+    m_atomNetWmState = internAtom(m_conn, "_NET_WM_STATE");
+    m_atomNetWmStateHidden = internAtom(m_conn, "_NET_WM_STATE_HIDDEN");
 
     // 订阅 root 子树结构事件：子窗口的 Map/Unmap/Configure/Destroy 全部
     // 上报（override-redirect 与 managed 窗口皆是 root 直接子窗，覆盖两类）
@@ -368,9 +397,9 @@ bool PanelAvoidWatcher::conflictsWithPanel(const WinInfo &info) const
     return panel.intersects(target);
 }
 
-// 依 mapped + 目标判定 + 叠合判定翻转 counted，并刷新聚合状态。
+// 依 present + 目标判定 + 叠合判定翻转 counted，并刷新聚合状态。
 // 进入避让（counted false→true）即时；退出避让分两类：
-//  - 权威离场（authoritative=true：Unmap/Destroy、用户显式显示对账）即时释放；
+//  - 权威离场（authoritative=true：Unmap/Destroy、最小化/隐藏、用户显式显示对账）即时释放；
 //  - "身份/尺寸/叠合"这类可能被一次瞬态误读翻转的解除，走双确认，且
 //    **事件驱动的评估（confirmPass=false）只记 1/2 并挂 500ms 快确认**——
 //    一次逻辑变更常连发多条 X 事件，若逐条计数双确认即形同虚设（实测：
@@ -396,12 +425,12 @@ void PanelAvoidWatcher::evaluate(xcb_window_t win, bool authoritative, bool conf
         return;
     }
 
-    const bool targeted = info.mapped && isTarget(info);
+    const bool targeted = info.present && isTarget(info);
 
     // 叠合判定 + 面板矩形可知性（只在目标在场时才需要）
     bool wantCounted = false;
     bool panelKnown = true;
-    if (!info.mapped) {
+    if (!info.present) {
         wantCounted = false;                    // 窗口不在：权威释放
     } else if (!targeted) {
         wantCounted = false;                    // 身份/尺寸脱靶
@@ -436,12 +465,12 @@ void PanelAvoidWatcher::evaluate(xcb_window_t win, bool authoritative, bool conf
         return;                                 // 本就没避让，无需处理
 
     // 面板矩形不可知的"保持"分支不会走到这里（wantCounted==info.counted）。
-    // 走到此处的解除：Unmap/消失或 authoritative 事件即时释放；否则双确认。
-    const bool immediate = authoritative || !info.mapped;
+    // 走到此处的解除：Unmap/消失、最小化/隐藏或 authoritative 事件即时释放；否则双确认。
+    const bool immediate = authoritative || !info.present;
     if (immediate) {
         info.counted = false;
         info.releasePending = 0;
-        if (targeted || info.mapped)
+        if (targeted || info.present)
             qCDebug(panelAvoidLog) << "keep panel (released)" << win << info.name;
         refreshAvoided();
         return;
@@ -490,7 +519,7 @@ void PanelAvoidWatcher::reevaluateAll()
         return;
     const auto windows = m_windows; // 快照，避免 evaluate 内改动容器
     for (auto it = windows.constBegin(); it != windows.constEnd(); ++it) {
-        if (it->mapped)
+        if (it->present)
             evaluate(it.key());
     }
 }
@@ -532,7 +561,7 @@ void PanelAvoidWatcher::handleEvent(xcb_generic_event_t *event)
         // 对该窗直接订阅，覆盖随后被 WM reparent 的情形
         selectEvents(e->window);
         WinInfo &info = m_windows[e->window];
-        info.mapped = true;
+        info.present = isWindowPresent(e->window);
         fetchIdentity(e->window, info);
         evaluate(e->window);
         // fetchIdentity 的同步往返已掏空 fd 并把期间事件憋进内部队列；此刻
@@ -545,7 +574,7 @@ void PanelAvoidWatcher::handleEvent(xcb_generic_event_t *event)
         auto it = m_windows.find(e->window);
         if (it == m_windows.end())
             break;
-        it->mapped = false;
+        it->present = false;
         // 权威离场：目标真的不在了，避让即刻解除（关卡通窗口的 UX 首要是快）
         evaluate(e->window, true);
         break;
@@ -553,7 +582,7 @@ void PanelAvoidWatcher::handleEvent(xcb_generic_event_t *event)
     case XCB_CONFIGURE_NOTIFY: {
         auto *e = reinterpret_cast<xcb_configure_notify_event_t *>(event);
         auto it = m_windows.find(e->window);
-        if (it == m_windows.end() || !it->mapped)
+        if (it == m_windows.end() || !it->present)
             break;
         it->width = e->width;
         it->height = e->height;
@@ -583,7 +612,7 @@ void PanelAvoidWatcher::handleEvent(xcb_generic_event_t *event)
             break;
         if (!m_windows.contains(e->window)) {
             WinInfo info;
-            info.mapped = false;
+            info.present = false;
             m_windows.insert(e->window, info);
         }
         selectEvents(e->window);
@@ -604,23 +633,42 @@ void PanelAvoidWatcher::handleEvent(xcb_generic_event_t *event)
         if (e->parent)
             selectEvents(e->parent);
         WinInfo &info = m_windows[e->window];
-        if (viewable) {
-            info.mapped = true;
+        info.present = viewable && !isMinimizedOrHidden(e->window);
+        if (info.present) {
             fetchIdentity(e->window, info);
         }
         evaluate(e->window);
         break;
     }
     case XCB_PROPERTY_NOTIFY: {
-        // WM_NAME / WM_CLASS 常在 map 之后才写入：属性到达时补身份并重估
         auto *e = reinterpret_cast<xcb_property_notify_event_t *>(event);
-        if (e->atom != XCB_ATOM_WM_NAME && e->atom != XCB_ATOM_WM_CLASS)
+        const bool identityChanged =
+            e->atom == XCB_ATOM_WM_NAME || e->atom == XCB_ATOM_WM_CLASS;
+        const bool presenceChanged =
+            (m_atomWmState != XCB_ATOM_NONE && e->atom == m_atomWmState)
+            || (m_atomNetWmState != XCB_ATOM_NONE && e->atom == m_atomNetWmState);
+        if (!identityChanged && !presenceChanged)
             break;
         auto it = m_windows.find(e->window);
-        if (it == m_windows.end() || !it->mapped)
+        if (it == m_windows.end())
             break;
-        fetchIdentity(e->window, it.value());
-        evaluate(e->window);
+        if (presenceChanged) {
+            // 最小化/还原只改 WM_STATE 与 _NET_WM_STATE（KWin 不 Unmap）：重读
+            // 统一在场判据；最小化按权威离场即时释放，还原重新走叠合判定。
+            // 还原时几何可能已在最小化期间变化（期间 Configure 被忽略），故
+            // 由不在场转为在场时补刷身份/几何。
+            const bool wasPresent = it->present;
+            const bool present = isWindowPresent(e->window);
+            it->present = present;
+            if (present && !wasPresent)
+                fetchIdentity(e->window, it.value());
+            evaluate(e->window, !present);
+        }
+        if (identityChanged && it->present) {
+            // WM_NAME / WM_CLASS 常在 map 之后才写入：属性到达时补身份并重估
+            fetchIdentity(e->window, it.value());
+            evaluate(e->window);
+        }
         break;
     }
     default:
@@ -630,7 +678,8 @@ void PanelAvoidWatcher::handleEvent(xcb_generic_event_t *event)
 
 // 对该窗订阅：SubstructureNotify 收其子窗（客户端）的 Map/Unmap/Configure，
 // StructureNotify 收其自身结构变化，PropertyChange 收 WM_NAME/WM_CLASS 延迟
-// 写入。用于三类窗口：被 reparent 的客户端、其新父装饰框、对账递归经过的窗，
+// 写入与 WM_STATE/_NET_WM_STATE 最小化/隐藏状态变更。用于三类窗口：被 reparent
+// 的客户端、其新父装饰框、对账递归经过的窗，
 // 使 root 之下任意层级窗口的映射都能被跟踪（含 WM 装饰框内的托管应用窗）
 void PanelAvoidWatcher::selectEvents(xcb_window_t win)
 {
@@ -699,6 +748,82 @@ void PanelAvoidWatcher::fetchRootPosition(xcb_window_t win, WinInfo &info)
     info.rootY = tr->dst_y;
     info.hasPos = true;
     free(tr);
+}
+
+// WM_STATE=Iconic 或 _NET_WM_STATE 含 _NET_WM_STATE_HIDDEN 即判最小化/隐藏。
+// 两个属性各自独立可用：EWMH/HIDDEN 原子缺失时仍由 WM_STATE 判据兜底；属性
+// 缺失、读取失败或格式不符一律按“未隐藏”返回（调用方退回 map_state 判据），
+// 绝不因一次属性读不到把正常目标误判为离场而撤掉避让。
+bool PanelAvoidWatcher::isMinimizedOrHidden(xcb_window_t win) const
+{
+    if (!m_conn)
+        return false;
+
+    if (m_atomWmState != XCB_ATOM_NONE) {
+        auto *reply = xcb_get_property_reply(
+            m_conn,
+            xcb_get_property(m_conn, false, win, m_atomWmState, XCB_ATOM_ANY, 0, 2),
+            nullptr);
+        if (reply) {
+            bool iconic = false;
+            if (reply->type != XCB_ATOM_NONE && reply->format == 32
+                && xcb_get_property_value_length(reply)
+                       >= static_cast<int>(sizeof(uint32_t))) {
+                uint32_t state = 0;
+                std::memcpy(&state, xcb_get_property_value(reply), sizeof(state));
+                iconic = state == kWMStateIconic;
+            }
+            free(reply);
+            if (iconic)
+                return true;
+        }
+    }
+
+    if (m_atomNetWmState != XCB_ATOM_NONE
+        && m_atomNetWmStateHidden != XCB_ATOM_NONE) {
+        auto *reply = xcb_get_property_reply(
+            m_conn,
+            xcb_get_property(m_conn, false, win, m_atomNetWmState, XCB_ATOM_ATOM, 0, 64),
+            nullptr);
+        if (reply) {
+            bool hidden = false;
+            const int len = xcb_get_property_value_length(reply);
+            if (reply->type == XCB_ATOM_ATOM && reply->format == 32 && len > 0) {
+                const char *value =
+                    static_cast<const char *>(xcb_get_property_value(reply));
+                const int count = len / static_cast<int>(sizeof(uint32_t));
+                for (int i = 0; i < count; ++i) {
+                    uint32_t atom = 0;
+                    std::memcpy(&atom, value + i * static_cast<int>(sizeof(uint32_t)),
+                                sizeof(atom));
+                    if (atom == m_atomNetWmStateHidden) {
+                        hidden = true;
+                        break;
+                    }
+                }
+            }
+            free(reply);
+            if (hidden)
+                return true;
+        }
+    }
+    return false;
+}
+
+// 统一在场判据：自身窗口仍映射（map_state==VIEWABLE）且未被 WM 最小化/隐藏。
+// KWin X11 最小化窗仍 VIEWABLE，故必须叠加 isMinimizedOrHidden；读不到 attributes
+// 视为不在场（窗口已销毁/连接异常，R6 连接错误另有中止护栏）。
+bool PanelAvoidWatcher::isWindowPresent(xcb_window_t win) const
+{
+    if (!m_conn)
+        return false;
+    auto *attr = xcb_get_window_attributes_reply(
+        m_conn, xcb_get_window_attributes(m_conn, win), nullptr);
+    if (!attr)
+        return false;
+    const bool viewable = attr->map_state == XCB_MAP_STATE_VIEWABLE;
+    free(attr);
+    return viewable && !isMinimizedOrHidden(win);
 }
 
 // 身份命中（不看尺寸阈值）：对账预筛判据。展开/收起动画中间帧或尚未读到几何时，
@@ -837,9 +962,10 @@ void PanelAvoidWatcher::armReleaseConfirm()
 
 // 按窗口树真值重建状态。**"扫不到"绝不等于"已消失"**：
 //  1) 逐层批量遍历（reconcileWalk）重建"见到"集合；
-//  2) 避让中但未见者走活性直查（R6）：自身 map_state 仍 VIEWABLE → 记为见到、
-//     避让保持；已销毁/失活（读不到属性、UNMAPPED，或祖先被收起导致的
-//     UNVIEWABLE）→ 权威释放。dde 展开卡片实测是 root 直接子窗、以销毁→重建
+//  2) 避让中但未见者走活性直查（R6）：自身 map_state 仍 VIEWABLE 且未最小化/
+//     隐藏 → 记为见到、避让保持；已销毁/失活（读不到属性、UNMAPPED，或祖先
+//     被收起导致的 UNVIEWABLE）或已最小化/隐藏（WM_STATE=Iconic 或
+//     _NET_WM_STATE 含 HIDDEN）→ 权威释放。dde 展开卡片实测是 root 直接子窗、以销毁→重建
 //     换 id 的方式轮换，叠加 X11 下 kwin 反复 reparent——任一情形都能让某轮扫描
 //     一时漏见它；旧实现"未见两轮即删"把"扫不到"误当"已离场"，正是"避让几秒后
 //     自动失效"振荡的通道，活性直查把释放判据与扫描可见性解耦；
@@ -875,24 +1001,32 @@ void PanelAvoidWatcher::reconcile(bool userRequested)
         const bool viewable = attr && attr->map_state == XCB_MAP_STATE_VIEWABLE;
         if (attr)
             free(attr);
+        // R6 用统一在场判据：KWin 最小化窗仍 VIEWABLE，仅 WM_STATE/_NET_WM_STATE
+        // 变化；只认 VIEWABLE 会把最小化的目标当遮挡、永久保留避让。
         if (viewable) {
-            m_seen.insert(it.key()); // 仍可见：当作见到，走统一复核（几何由事件流保鲜）
-            continue;
+            // 仍在窗口树（含最小化/隐藏）必须留在册：还原只改属性、不重新映射，
+            // 若此处漏 insert m_seen，紧随其后的 prune 会删掉条目，后续
+            // PropertyNotify 找不到 WinInfo，永远无法恢复避让。
+            m_seen.insert(it.key());
+            if (!isMinimizedOrHidden(it.key())) {
+                it->present = true; // 仍在场：走统一复核（几何由事件流保鲜）
+                continue;
+            }
         }
         qWarning().noquote() << "panelavoid: released on liveness probe" << it->name
                              << "win=" << it.key()
-                             << "(window gone or no longer viewable)"
+                             << "(window gone, not viewable, or minimized/hidden)"
                              << "panel=" << panelRect();
         // 权威释放：这是避让真正解除的三条通道之一，且只在窗口确实销毁/不可见
         // 时发生（非每轮对账），低频且信息量高，值得单独留一条
         if (DebugLogger::instance()->isEnabled())
         DebugLogger::instance()->log(
             DebugLogger::Level::Info, QStringLiteral("panelavoidwatcher"),
-            QStringLiteral("released on liveness probe: %1 win=0x%2 (gone or not viewable)")
+            QStringLiteral("released on liveness probe: %1 win=0x%2 (gone, not viewable, or minimized/hidden)")
                 .arg(it->name.isEmpty() ? QStringLiteral("(unnamed)") : it->name)
                 .arg(it.key(), 0, 16));
         it->counted = false;
-        it->mapped = false;
+        it->present = false;
         it->releasePending = 0;
     }
 
@@ -966,7 +1100,8 @@ void PanelAvoidWatcher::reconcileWalk()
         }
 
         // 2) 批量 attributes → 只留已映射者（未映射分支不再下探，也自然不入 seen；
-        //    其中避让中者由 R6 活性直查单独裁决，不受扫描深度影响）
+        //    其中避让中者由 R6 活性直查单独裁决，不受扫描深度影响）。KWin 最小化
+        //    窗仍 VIEWABLE，会进入本层并在第 3 步按属性判据标 present=false。
         QVector<xcb_get_window_attributes_cookie_t> attrCookies;
         attrCookies.reserve(next.size());
         for (const xcb_window_t w : std::as_const(next))
@@ -997,7 +1132,7 @@ void PanelAvoidWatcher::reconcileWalk()
             selectEvents(w);
 
             WinInfo probe;
-            probe.mapped = true;
+            probe.present = true; // 本层只含 map_state==VIEWABLE 的窗；最小化另判
             probe.name = readTextCookie(m_conn, idCookies.at(2 * i));
             readClassCookie(m_conn, idCookies.at(2 * i + 1),
                             probe.resName, probe.className);
@@ -1006,18 +1141,25 @@ void PanelAvoidWatcher::reconcileWalk()
             if (registered) {
                 // 粘滞合并：空读不覆盖在册非空值；判定用合并后的身份
                 WinInfo &old = m_windows[w];
-                old.mapped = true;
                 if (!probe.name.isEmpty())
                     old.name = probe.name;
                 if (!probe.resName.isEmpty())
                     old.resName = probe.resName;
                 if (!probe.className.isEmpty())
                     old.className = probe.className;
+                // 统一在场判据：在册条目一律重查最小化/隐藏，避免仅凭扫描到
+                // VIEWABLE 的窗把最小化目标继续当遮挡；最小化条目仍留在
+                // m_windows/m_seen，还原属性事件才能继续命中并恢复避让。
+                old.present = !isMinimizedOrHidden(w);
                 probe = old;
             }
             if (identityTarget(probe)) {
-                if (!registered)
+                if (!registered) {
+                    // 新身份目标同样按统一判据建档；最小化中先记录 present=false，
+                    // 还原时由 PropertyNotify 触发重新叠合判定。
+                    probe.present = !isMinimizedOrHidden(w);
                     m_windows.insert(w, probe);
+                }
                 fullFetch.append(w); // 补全量几何/位置
             } else if (registered) {
                 fullFetch.append(w); // 在册非目标（如 13x13 驻停 popup）：刷几何以判阈值回升
