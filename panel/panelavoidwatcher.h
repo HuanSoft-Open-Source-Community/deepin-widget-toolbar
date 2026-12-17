@@ -22,10 +22,18 @@ QT_END_NAMESPACE
 Q_DECLARE_LOGGING_CATEGORY(panelAvoidLog)
 
 // 侧栏面板避让监视器（X11）：跟踪通知弹出、通知中心、控制中心、电源、
-// 剪贴板、托盘快捷面板/展开小卡等面板窗口的映射状态，任一同本侧栏几何叠合
+// 剪贴板、托盘快捷面板/展开小卡等面板窗口的在场状态，任一同本侧栏几何叠合
 // 者在场即置 avoided——侧栏据此临时隐藏（与多任务视图避让同款语义），面板
 // 关闭自动恢复。仅 X11 平台生效（Wayland 无跨客户窗口事件流，start 后保持
 // 静默，avoided 恒 false）。
+//
+// 在场判据（统一）：map_state==VIEWABLE 且未被 WM 最小化/隐藏，即
+// WM_STATE != Iconic 且 _NET_WM_STATE 不含 _NET_WM_STATE_HIDDEN。KWin X11
+// 最小化窗口保持 mapped（仅上述属性变化），若只看 map_state 会把最小化的
+// 控制中心/通知中心当遮挡，使面板永久避让隐藏。属性变更经 PropertyNotify
+// （WM_STATE/_NET_WM_STATE）即时重估：最小化=权威离场立即释放，还原=重新
+// 叠合判定后恢复避让；EWMH 不可用（属性/原子缺失）时回退 WM_STATE 判据，
+// 两者均不可用时回退 map_state（属性缺失/读取失败不当作已最小化）。
 //
 // 窗口身份（实测 xwininfo：dde-shell 各包共享 WM_CLASS "dde-shell"，以
 // WM_NAME 区分；独立应用以 WM_CLASS 区分）：
@@ -63,8 +71,10 @@ Q_DECLARE_LOGGING_CATEGORY(panelAvoidLog)
 //      调用方持有 WinInfo& 时经事件处理改容器——悬垂引用即误翻状态之源）；
 //   2) recheck() 按窗口树真值重建状态；**"扫不到"与"窗口消失"绝不划等号**：
 //      避让中的条目无论是否被扫描见到，都按自身窗口 id 直接活性核查（get_window_
-//      attributes）——已销毁（无属性可答）或不可见（UNMAPPED/UNVIEWABLE，宿主被
-//      收起时子窗即报 UNVIEWABLE）才权威释放；仍 VIEWABLE 即视为见到、避让保持。
+//      attributes）——已销毁（无属性可答）、不可见（UNMAPPED/UNVIEWABLE，宿主被
+//      收起时子窗即报 UNVIEWABLE）或已最小化/隐藏（WM_STATE=Iconic 或
+//      _NET_WM_STATE 含 _NET_WM_STATE_HIDDEN）才权威释放；仍 VIEWABLE 且未隐藏
+//      即视为见到、避让保持。
 //      实测（探针 2026-09-11）：dde 展开卡片是 root 直接子窗，且弹出面会以
 //      destroy→create 换 id 的方式轮换重建（journal 中同秒 OFF→ON 重武装即其
 //      形状）；无论卡片窗因何从某一轮扫描中缺席，都不能反推它"已消失"——
@@ -79,8 +89,8 @@ Q_DECLARE_LOGGING_CATEGORY(panelAvoidLog)
 //
 // 释放防抖（对"避让几秒后自动失效"振荡回归的修复）：
 //   * 进入避让（counted false→true）永远即时；
-//   * 退出避让分两类：窗口的**权威离场**（该 id 的 Unmap/Destroy 事件、活性直查
-//     判不可见/已销毁）即时释放；"身份/尺寸/几何/叠合判定翻否"这类可被一次瞬态
+//   * 退出避让分两类：窗口的**权威离场**（该 id 的 Unmap/Destroy 事件、最小化/
+//     隐藏属性变更、活性直查判不可见/已销毁）即时释放；"身份/尺寸/几何/叠合判定翻否"这类可被一次瞬态
 //     误读触发的解除，须连续两次独立观测（事件记 1/2 + 复核轮确认）才真正
 //     uncount——单轮误读（如隐藏期面板矩形暂不可知、WM_NAME 一次空读、尺寸动画
 //     中间帧低于阈值）不再能撤回避让；
@@ -130,7 +140,10 @@ private:
         int rootX = 0;
         int rootY = 0;
         bool hasPos = false;
-        bool mapped = false;
+        // 在场（可遮挡）：map_state==VIEWABLE 且未被 WM 最小化/隐藏。KWin X11
+        // 最小化窗口 map_state 仍为 VIEWABLE，只改 WM_STATE=Iconic 与
+        // _NET_WM_STATE 含 _NET_WM_STATE_HIDDEN，故不能只存 map_state。
+        bool present = false;
         bool counted = false;
         // 释放防抖：非权威"解除冲突"的连续确认计数（见类注释）。0=无待确认；
         // 首次误读到 1，第二次仍解除才真正 uncount；任一帧恢复冲突即清零。
@@ -145,6 +158,12 @@ private:
     void fetchIdentity(xcb_window_t win, WinInfo &info);
     // 同步拉取该窗在 root 上的绝对左上角（translate_coordinates，含 reparent 偏移）
     void fetchRootPosition(xcb_window_t win, WinInfo &info);
+    // 是否被 WM 最小化/隐藏（WM_STATE=Iconic 或 _NET_WM_STATE 含
+    // _NET_WM_STATE_HIDDEN）。属性缺失/读取失败按未隐藏处理（回退 map_state
+    // 判据，绝不因属性缺失把正常目标当离场）。
+    bool isMinimizedOrHidden(xcb_window_t win) const;
+    // 统一在场判据：map_state==VIEWABLE 且未被最小化/隐藏。
+    bool isWindowPresent(xcb_window_t win) const;
     // 对该窗自身订阅 StructureNotify+PropertyChange：被 WM reparent 进
     // 装饰框后，root 不再收到其 Map/Unmap，唯有直接订阅才能继续跟踪
     void selectEvents(xcb_window_t win);
@@ -158,8 +177,8 @@ private:
     bool conflictsWithPanel(const WinInfo &info) const;
     // 重估全部在册窗口（面板矩形变化时用）
     void reevaluateAll();
-    // 依 mapped + 目标判定 + 叠合判定翻转 counted，并刷新聚合状态。
-    // authoritative=true（Unmap/Destroy、用户显式显示对账）即时释放；否则
+    // 依 present + 目标判定 + 叠合判定翻转 counted，并刷新聚合状态。
+    // authoritative=true（Unmap/Destroy、最小化/隐藏、用户显式显示对账）即时释放；否则
     // 释放走双确认：confirmPass=true 只在"独立复核轮次"（reconcile/快确认）
     // 传入，事件驱动的评估恒 false——一次逻辑变更可能连着发多条 X 事件，
     // 若每条都计一次确认，双确认会退化，正是"避让几秒后自动失效"的来源。
@@ -168,23 +187,33 @@ private:
     void refreshAvoided();
     void setAvoided(bool avoided);
     // 启动/兜底对账：逐层批处理遍历窗口树（reconcileWalk）重建"见到"集合，
-    // 再对"避让中但未见"的条目做活性直查（R6），清掉已销毁/不可见者、把仍可见者
-    // 记为见到；最后统一复核评估。userRequested=true（用户按"显示"按钮触发的
+    // 再对"避让中但未见"的条目做活性直查（R6）：已销毁/不可见者释放并 prune；
+    // 最小化/隐藏但仍 VIEWABLE 者释放避让且保留在册（还原只改属性，需接后续
+    // PropertyNotify）；仍在场者记为见到；最后统一复核评估。userRequested=true（用户按"显示"按钮触发的
     // recheck）时按权威路径评估：面板矩形暂不可知的避让条目也即刻释放，保证
     // 按钮总能召回面板。
     void reconcile(bool userRequested = false);
     // 逐层批量遍历 root 子树（深度 ≤kMaxScanDepth、窗数 ≤kWalkWindowBudget）：
-    // 本层 query_tree → 下层 attributes → 命中身份/已建档者补 WM_NAME/WM_CLASS，
-    // 全程只按层同步等待，不再逐窗往返。见到的窗补入 m_seen 并 selectEvents。
+    // 本层 query_tree → 下层 attributes → 批量 WM_NAME/WM_CLASS 预筛；已建档或
+    // 身份命中者再补最小化/隐藏状态，全程只按层同步等待。见到的窗补入 m_seen
+    // 并 selectEvents。
     void reconcileWalk();
     // 双确认释放：为待确认窗口安排一次快确认评估（首个挂定时器，重复调用幂等）
     void armReleaseConfirm();
 
     xcb_connection_t *m_conn = nullptr;
     xcb_window_t m_root = 0;
+    // 在场判据属性原子（start 时 intern 一次）：PropertyNotify 逐事件比对与
+    // get_property 用；XCB_ATOM_NONE 表示未取得（对应判据自动降级，不把未知
+    // 当作已最小化/隐藏）。
+    xcb_atom_t m_atomWmState = XCB_ATOM_NONE;
+    xcb_atom_t m_atomNetWmState = XCB_ATOM_NONE;
+    xcb_atom_t m_atomNetWmStateHidden = XCB_ATOM_NONE;
     QSocketNotifier *m_notifier = nullptr;
     QHash<xcb_window_t, WinInfo> m_windows;
-    // 本轮对账见到的窗口（reconcile 用它清掉没见到的旧条目）
+    // 本轮对账遍历到的窗口（仍存在于窗口树；最小化但仍在树中者也算遍历到；
+    // R6 对 VIEWABLE 的最小化窗同样保留在册，防其被 prune 而丢失还原事件）。
+    // reconcile 用它清掉没遍历到的旧条目；避让中且未遍历到者由 R6 活性直查裁决。
     QSet<xcb_window_t> m_seen;
     // avoided 期间的定期对账定时器：漏事件时最多滞留一个周期即自愈
     QTimer m_recheckTimer;
